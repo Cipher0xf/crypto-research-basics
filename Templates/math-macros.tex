@@ -1,0 +1,28 @@
+% 公共数学记号。可选参数用于条件概率、期望下标等。
+% 本文件由 notes.cls 载入。显式写出分布与随机变量，避免约定隐含归一化。
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\FF}{\mathbb{F}}
+\newcommand{\Zmod}[1]{\ZZ/#1\ZZ}
+\newcommand{\abs}[1]{\left\lvert #1\right\rvert}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\given}{\,\middle|\,}
+\newcommand{\Prob}[2][]{\Pr\if\relax\detokenize{#1}\relax\else_{#1}\fi
+  \left[#2\right]}
+\newcommand{\Expect}[2][]{\mathbb{E}\if\relax\detokenize{#1}\relax\else_{#1}\fi
+  \left[#2\right]}
+\newcommand{\indicate}[1]{\mathbf{1}_{\{#1\}}}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Span}{span}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\vol}{vol}
+
+% 格基矩阵的列向量为基；对偶、范数及模数按教材在正文中指定。
+\newcommand{\Lattice}[1]{\mathcal{L}\!\left(#1\right)}
+\newcommand{\dual}[1]{{#1}^{*}}
+\newcommand{\transpose}[1]{{#1}^{\mathsf{T}}}

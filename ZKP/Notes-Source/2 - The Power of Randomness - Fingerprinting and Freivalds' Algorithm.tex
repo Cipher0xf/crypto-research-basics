@@ -1,0 +1,338 @@
+% !TeX encoding = UTF-8
+% !TeX program = xelatex
+% 在 Notes-Source 中先创建 build 临时目录，再执行
+% tectonic -Z search-path=../../Templates -o build "2 - The Power of Randomness - Fingerprinting and Freivalds' Algorithm.tex"
+% 共用 notes.cls、math-macros.tex、crypto-macros.tex。所有图均内嵌，无外部图片。
+\documentclass{notes}
+\NotesBook{ZKP}
+\NotesChapter{2}{随机性的力量}{The Power of Randomness: Fingerprinting and Freivalds' Algorithm}
+
+% 沿用 Crypto 样例对 Windows 长文件名的处理，避免校验辅助文件时保留双引号。
+\ExplSyntaxOn
+\cs_if_exist:NT \RerunFileCheck
+  {
+    \tl_new:N \l_notes_filename_tl
+    \cs_new_eq:NN \NotesFileCheck \RerunFileCheck
+    \cs_set_protected:Npn \RerunFileCheck #1
+      {
+        \tl_set:Nx \l_notes_filename_tl { #1 }
+        \tl_remove_all:Nn \l_notes_filename_tl { " }
+        \exp_args:NV \NotesFileCheck \l_notes_filename_tl
+      }
+  }
+\ExplSyntaxOff
+
+\newenvironment{StudyFigure}[2]{%
+  \par\addvspace{7pt}\begingroup\setlength{\parskip}{4pt}%
+  {\color{NotesLine}\hrule}\smallskip
+  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #1}\enspace #2\par}%
+  \centering\medskip
+  \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
+\definecolor{NotesAmber}{HTML}{A45421}
+\tikzset{
+  panel/.style={align=center, rounded corners=2pt, inner sep=5pt},
+  ink/.style={panel,fill=NotesInk!8,text=NotesInk},
+  jade/.style={panel,fill=NotesWash,text=NotesTeal},
+  amber/.style={panel,fill=NotesAmber!10,text=NotesAmber},
+  actor/.style={panel,fill=#1,text=white,font=\sffamily\bfseries\small},
+  flow/.style={->,thick,NotesTeal},
+  guide/.style={dashed,NotesLine},
+  note/.style={font=\footnotesize,text=NotesMuted}
+}
+\newcommand{\accentval}[1]{{\color{NotesTeal}\bfseries #1}}
+
+% 右上图为 F_11 上两个码字的逐点取值。紫圈标记唯一重合的坐标。
+\AddToHookNext{shipout/foreground}{%
+  \put(444,-122){\begin{tikzpicture}[x=.305cm,y=.173cm]
+    \foreach \y in {0,5,10} \draw[NotesLine] (-.4,\y)--(10.4,\y);
+    \foreach \x/\a/\b in {0/2/2,1/4/3,2/8/4,3/3/5,4/0/6,5/10/7,6/0/8,7/3/9,8/8/10,9/4/0,10/2/1}{
+      \draw[NotesLine] (\x,\a)--(\x,\b);
+      \fill[NotesTeal] (\x,\a) circle (2.2pt);
+      \fill[NotesInk] (\x,\b) circle (1.7pt);}
+    \draw[NotesTeal,thick] (0,2) circle (3.7pt);
+  \end{tikzpicture}}}
+\begin{document}
+\NotesContents
+
+% 教材 2.1。先从通信需求引出映射，再证明所用的代数事实。
+\NotesSection{文件相等性与随机指纹}
+  {用两个域元素比较文件，区分通信量与本地计算量。}{2}{4}
+\NotesReading
+Alice 和 Bob 各有一份长度为 $n$ 的文件 $a,b$，每个位置有 $m$ 种可能的字符。两人彼此信任，只想知道文件是否完全相等。如果只抽查一个随机位置，恰有一处不同的文件有 $1-1/n$ 的概率通过检查。怎样让这一个差异影响几乎每次检查？
+
+\NotesTopic{把文件写成多项式}
+选素数 $p\ge\max\{m,n^2\}$。把字符单射编码到有限域（finite field）$\FF_p$，将文件视作 $\FF_p^n$ 中的向量。$p\ge m$ 保证不同字符不会在编码时合并，$p\ge n^2$ 用于控制后面的误差。所有运算均模 $p$，非零元素有乘法逆元。例如在 $\FF_5$ 中，$3^{-1}=2$，故 $4/3=4\cdot 2=3$。
+
+设 $X$ 为形式变量，$r$ 为实际抽取的域元素。里德–所罗门指纹（Reed--Solomon fingerprinting）把整份文件作为系数表，随机选取一个求值点。教材式 (2.1) 中的函数族为
+\[
+  p_a(X)=\sum_{i=1}^{n}a_i X^{i-1},\qquad
+  h_r(a)=p_a(r),\qquad \mathcal H=\{h_r:r\in\FF_p\}.
+\]
+\begin{StudyFigure}{协议}{两份文件先固定，双方使用同一个随机点}
+  \node[actor=NotesInk] at (2.6,0){Alice 持有 $a$};
+  \node[actor=NotesTeal] at (12,0){Bob 持有 $b$};
+  \node[ink] at (2.6,1){$r\sample\FF_p$，$v\gets p_a(r)$};
+  \draw[flow] (5.05,1)--node[above]{$(r,v)$}(9.65,1);
+  \node[jade] at (12,1){检验 $v=p_b(r)$};
+  \node[note] at (2.6,1.85){均匀采样一个域元素};
+  \node[note] at (12,1.85){相等则接受，否则拒绝};
+\end{StudyFigure}
+
+\NotesTopic{通信量与计算量}
+若使用定长的确定性单向消息，为了精确判等，两个不同文件不能发出同一消息。否则 Bob 持有其中一个时就无法区分两种情形。消息至少要有 $m^n$ 个取值，因而需要至少 $\lceil n\log_2m\rceil$ 比特。
+
+双方事先约定 $p$ 和编码后，随机协议只发 $2\lceil\log_2p\rceil$ 比特。若 $p$ 至多是 $n$ 的多项式，则通信量为 $O(\log n)$。两方仍要读完整份文件。用霍纳法（Horner's rule）从 $s=a_n$ 开始，令 $i$ 从 $n-1$ 递减至 $1$，每次更新 $s\gets rs+a_i$。最终 $s=p_a(r)$。
+
+每方各做 $n-1$ 次域乘和 $n-1$ 次域加。若可逆序读取，除输入外只需常数个域元素，即 $O(\log p)$ 比特。这里把一次域运算计为一步，若按比特计时，模乘的代价还与 $p$ 的位长有关。
+
+\NotesBox{单侧错误。}{若 $a=b$，对任意 $r$ 都会接受。若指纹不同，则文件一定不同。唯一可能的错误是两个不同文件碰巧给出相同的指纹。}
+
+\NotesSection{一元多项式的根数界}
+  {从因式定理推出碰撞概率，检查次数与采样条件。}{2}{5}
+\NotesReading
+固定两份不同的文件。即使只有第 $j$ 个字符不同，差多项式 $D=p_a-p_b$ 的 $X^{j-1}$ 项系数也非零。更一般地，编码的单射性保证
+\[
+   a\ne b\quad\Longrightarrow\quad
+   D(X)=\sum_{i=1}^n(a_i-b_i)X^{i-1}\ne 0,\qquad \deg D\le n-1.
+\]
+要估计误判概率，只需数出有多少个点会使这个非零多项式取值为零。
+
+\NotesTopic{根数与相等点}
+\SourceResult{事实 2.2}{域上次数至多为 $d$ 的非零一元多项式至多有 $d$ 个不同的根。}
+
+\textbf{补充证明。} 非零常数没有根。若 $D$ 有根 $\alpha$，用 $X-\alpha$ 除 $D$，余数为 $D(\alpha)=0$，所以 $D(X)=(X-\alpha)Q(X)$，且 $\deg Q=\deg D-1$。对任意另一根 $\beta$，
+\[
+   0=D(\beta)=(\beta-\alpha)Q(\beta).
+\]
+因 $\beta-\alpha$ 非零且可逆，$Q(\beta)=0$。由归纳假设，$Q$ 至多有 $\deg D-1$ 个不同的根。加上 $\alpha$，$D$ 的不同根仍至多有 $\deg D$ 个。
+
+\SourceResult{事实 2.1}{若两个次数至多为 $d$ 的多项式不同，它们至多在 $d$ 个点相等。对二者之差应用事实 2.2 即得。反过来，取其中一个多项式为零即可得到事实 2.2。}
+
+\NotesTopic{从根的个数到错误概率}
+对每一对先固定的 $a\ne b$，$r$ 在 $\FF_p$ 中均匀抽取，因此
+\[
+ \Pr_r[h_r(a)=h_r(b)]
+ =\frac{|\{r\in\FF_p:D(r)=0\}|}{p}
+ \le\frac{n-1}{p}<\frac1n .
+\]
+最后一步用了 $p\ge n^2$。若目标错误率为 $\varepsilon>0$，直接要求 $p\ge (n-1)/\varepsilon$ 即可，同时仍须能单射编码字符。这个界对每对输入都成立，不依赖文件的概率分布。
+
+\NotesBox{域与次数都不可忽略。}{在模 $6$ 的环里，$2X$ 同时以 $0,3$ 为根，原因是 $2\cdot3=0$。即便在域上，$X^p-X$ 在 $\FF_p$ 上处处为零，却是非零形式多项式。此时根数界仍正确，给出的概率上界为 $1$，已不能排除碰撞。}
+
+\NotesTopic{若抽样有偏}
+令 $R$ 的分布为 $\mu$，仍与文件独立。若坏点集合为 $T$，误判率为 $\sum_{r\in T}\mu(r)\le (n-1)\max_r\mu(r)$。若 $R$ 总取零，算法只比较首字符。可见从根数推出概率界时，采样分布也是证明的一部分。
+
+\NotesSection{里德–所罗门编码与距离}
+  {用码字的相对距离解释单次抽查为何有效。}{2}{4}
+\NotesReading
+指纹协议可以等价地看成先编码、再抽查。按 $0,1,\ldots,p-1$ 的顺序，列出多项式在整个域上的求值，得到长度为 $p$ 的里德–所罗门码字（Reed--Solomon codeword）
+\[
+   \operatorname{RS}(a)=\bigl(p_a(0),p_a(1),\ldots,p_a(p-1)\bigr).
+\]
+汉明距离（Hamming distance）$d_H$ 计算不同坐标的个数。对任意 $a\ne b$，相同坐标至多有 $n-1$ 个，故相对距离满足
+\[
+ \frac{d_H(\operatorname{RS}(a),\operatorname{RS}(b))}{p}
+ \ge 1-\frac{n-1}{p}.
+\]
+原向量可能只在 $1/n$ 的坐标上不同，编码后却在几乎所有坐标上不同。均匀抽一个坐标，检出差异的概率恰好就是这对码字的相对距离。
+
+\NotesTopic{一次差异如何扩散}
+沿用教材图 2.1 的例子。在 $\FF_{11}$ 上取 $a=(2,1,1)$、$b=(2,1,0)$，相应的多项式为 $p_a(X)=2+X+X^2$ 和 $p_b(X)=2+X$。下面按列对齐相同的求值点。
+
+\begin{NotesTable}{l*{11}{c}}
+  $r$ &0&1&2&3&4&5&6&7&8&9&10\\
+  \NotesRowRule
+  $p_a(r)$ &\accentval{2}&4&8&3&0&10&0&3&8&4&2\\
+  \NotesStripe
+  $p_b(r)$ &\accentval{2}&3&4&5&6&7&8&9&10&0&1\\
+  \NotesRowRule
+  $D(r)$ &\accentval{0}&1&4&9&5&3&3&5&9&4&1\\
+  \NotesRowRule
+\end{NotesTable}
+
+这里 $D(X)=X^2$，只有 $r=0$ 发生碰撞。重根在抽样时只占一个坐标，故实际误判率为 $1/11$，小于上界 $2/11$。如果改取差多项式 $X(X-1)$，就会恰在两个坐标碰撞，达到该界。
+
+\NotesTopic{只访问一个坐标}
+收到 $r$ 后，Bob 直接从 $b$ 求 $p_b(r)$，无须从受损码字恢复原文件。若完整展开一个码字，仅写下结果就需要 $p$ 个域元素。直接求值只需 $O(n)$ 次域运算，完全避开了其余 $p-1$ 个坐标。在 $p\ge n^2$ 的参数下，这一区别决定了本地计算能否保持线性时间。
+
+\NotesBox{进一步的结论。}{当消息空间为整个 $\FF_p^n$ 且 $n\le p$ 时，用 $n-1$ 个不同的一次因子相乘，就能构造恰有 $n-1$ 个不同根的差多项式。因此最小汉明距离恰为 $p-n+1$。受限字符表仍享有相同的距离下界。}
+
+% 教材 2.2 和 2.3。采用 2.2.2 中首项为 1 的幂向量。
+\NotesSection{Freivalds 矩阵乘积验证}
+  {用三次矩阵向量乘法检验乘积，证明单侧误差界。}{3}{5}
+\NotesReading
+给定 $A,B\in\FF_p^{n\times n}$，证明者提交声称等于 $AB$ 的矩阵 $C$。验证者随后独立检验，整个过程无须再向证明者提问。设 $p>n^2$ 为素数。若先算出 $D=AB$ 再和 $C$ 比较，验证者就承担了全部乘法工作。能否直接算出 $D$ 的每一行在同一随机点的指纹？
+
+\NotesTopic{先乘向量}
+按教材 §2.2.2，在 $C$ 已固定后均匀抽取 $r\sample\FF_p$，生成列向量
+\[
+    x=x(r)=(1,r,r^2,\ldots,r^{n-1})^{\mathsf T}.
+\]
+结合律保证 $Dx=(AB)x=A(Bx)$。调整括号后，右侧只需先后计算两个长度为 $n$ 的向量。验证者用下图两条路径得到的结果判定是否接受。
+\begin{StudyFigure}{计算图}{同一个 $x$ 同时用于声称的乘积和正确乘积}
+  \node[ink] (x) at (0.9,1){$x(r)$};
+  \node[jade] (y) at (8.9,.2){$y=Cx$};
+  \node[ink] (w) at (4.65,1.85){$w=Bx$};
+  \node[jade] (z) at (8.9,1.85){$z=Aw$};
+  \node[actor=NotesInk] (eq) at (13,1){$y=z$ 才接受};
+  \draw[flow] (x) -- (2.65,.2) --node[above]{$C$}(y);
+  \draw[flow] (x) -- (2.65,1.85) --node[below]{$B$}(w);
+  \draw[flow] (w)--node[above]{$A$}(z);
+  \draw[flow] (y)--(eq);
+  \draw[flow] (z)--(eq);
+\end{StudyFigure}
+
+\textbf{代价。} 递推 $x_{j+1}=r x_j$ 只需 $O(n)$ 次域运算。一次稠密矩阵向量乘法计算 $n$ 个长度为 $n$ 的内积。三次乘法共需 $3n^2$ 次域乘和 $3n(n-1)$ 次域加。按教材的单位域运算成本模型，总时间为 $O(n^2)$，额外空间为 $O(n)$ 个域元素。
+
+\NotesTopic{一行就足以证明可靠性}
+\textbf{完备性（completeness）。} 若 $C=D$，则每个 $x$ 都满足 $Cx=A(Bx)$。正确的乘积总被接受。
+
+\textbf{可靠性（soundness）。} 若 $C\ne D$，先固定一个错误行 $i$。该行的差多项式 $E_i(X)=\sum_{j=1}^n(C_{ij}-D_{ij})X^{j-1}$ 非零。整体验证通过必然意味着这一行也通过，因此
+\[
+ \Pr_r[Cx=A(Bx)]\le \Pr_r[E_i(r)=0]\le\frac{n-1}{p}.
+\]
+各行共用同一个 $r$，通过事件通常相关。这里只用到事件的包含关系，既无须假定各行独立，也无须把误差乘以行数。
+
+\NotesBox{向量的选择。}{§2.2.5 另述各分量独立均匀的向量，需抽取 $n$ 个域元素。这里的幂向量只需抽一个。教材第 32 页回顾时将向量写作 $(r,r^2,\ldots,r^n)^{\mathsf T}=r x(r)$，与 §2.2.2 不同。多出的因子使 $r=0$ 一定通过，故本文按 §2.2.2 取首项 $1$。}
+
+\NotesSection{随机挑战与可靠性放大}
+  {构造自适应反例，推导独立重复后的错误率。}{3}{5}
+\NotesReading
+文件指纹和矩阵验证有同一项时间顺序要求。验证者要抽查的两个对象必须先确定，随后才抽取与它们独立的随机点。前者靠双方已有文件来保证，后者靠验证者先收到 $C$ 来保证。
+
+\NotesTopic{交换量词会怎样}
+设 $n\ge2$。在完整域向量空间中，对每个已知的 $r$，一次多项式 $X-r$ 都是非零的，却恰好在 $r$ 处为零。选取两向量之差为 $(-r,1,0,\ldots,0)$ 就能构造碰撞。因此以下两句可以同时成立。
+\[
+ \begin{aligned}
+  &\forall a\ne b,\quad \Pr_r[h_r(a)=h_r(b)]\le(n-1)/p,\\
+  &\Pr_r[\exists\,a\ne b:\ h_r(a)=h_r(b)]=1.
+ \end{aligned}
+\]
+指纹只需要控制固定输入对的碰撞率。抗碰撞性（collision resistance）则要求高效对手拿到函数描述后仍难以构造碰撞。上面的构造说明两者有实质区别。
+
+\begin{StudyFigure}{补充反例}{若验证者先公布 $r$，错误乘积也能通过}
+  \node[actor=NotesInk] at (1.8,0){证明者 $P'$};
+  \node[actor=NotesTeal] at (12.1,0){验证者 $V$};
+  \draw[flow] (12.1,.8)--node[above]{提前公开 $r$}(1.8,.8);
+  \node[amber] at (4.1,1.55){取 $E$ 的首行为 $(-r,1,0,\ldots,0)$，其余行为零};
+  \draw[flow] (1.8,2.45)--node[above]{$C=AB+E$}(12.1,2.45);
+  \node[note] at (7,3.06){$E\ne0$，但 $Ex(r)=0$。验证者对每个 $r$ 都会误接受。};
+\end{StudyFigure}
+
+\NotesTopic{固定错误声明后独立重复}
+对同一份错误的 $C$，令坏点集为 $T=\{r:(C-AB)x(r)=0\}$。独立抽取 $r_1,\ldots,r_t$，所有检查均通过才接受。由各次抽样独立，
+\[
+ \Pr[\text{误接受}]=\Pr[\forall j,\ r_j\in T]
+ =\left(\frac{|T|}{p}\right)^t\le\left(\frac{n-1}{p}\right)^t .
+\]
+例如 $n=2^{16}$，若 $p>2^{48}$，单次错误率低于 $2^{-32}$，重复四次则低于 $2^{-128}$。正确答案仍然总能通过。若四次复用同一随机点，四个事件重合，错误率保持不变。
+
+顺序重复 $t$ 次需要 $t$ 个独立随机域元素和 $O(tn^2)$ 次域运算。若矩阵可重复读取，验证者可复用 $O(n)$ 个域元素的工作空间。$C$ 只提交一次，无须增加交互轮数。
+
+\NotesBox{如何解读概率。}{对每个固定的错误输入，误接受率都很低。这不会直接给出“已经接受时，输入为假的概率”。计算后者还需要知道正确与错误输入出现的先验概率。即使每次提交的都是错误答案，验证者仍可能偶然接受一次。}
+
+\NotesSection{一元拉格朗日插值}
+  {从节点上的取值构造基多项式，证明插值唯一。}{3}{5}
+\NotesReading
+先前 $a_i$ 是 $X^{i-1}$ 的系数。若 $a$ 本身是一张函数表，我们更希望在第 $i$ 个节点直接读到相应的表项。现在把 $a$ 解释为取值，求多项式 $q_a$ 使
+\[
+ q_a(i)=a_{i+1},\quad i\in H=\{0,1,\ldots,n-1\},\qquad
+ \deg q_a\le n-1 . \tag{2.2}
+\]
+\SourceResult{引理 2.3}{设 $p>n$ 为素数。对每个 $a\in\FF_p^n$，满足上述条件的一元多项式存在且唯一。关键是 $H$ 中的 $n$ 个节点在域中两两不同。}
+
+\NotesTopic{构造只选中一个节点的基}
+要在除 $i$ 以外的每个节点 $k$ 取零，可让多项式含因子 $X-k$。再除以它在 $i$ 处的取值，即得拉格朗日基多项式（Lagrange basis polynomial）
+\[
+    \delta_i(X)=\prod_{\substack{k\in H\\k\ne i}}\frac{X-k}{i-k}.
+    \tag{2.3}
+\]
+每个分母都非零，域中的除法表示乘以逆元。当 $X=i$ 时每个因子为 $1$，当 $X=j\in H\setminus\{i\}$ 时因子 $X-j$ 为零。因此 $\delta_i(j)=\indicate{i=j}$。离开节点集后，每个 $\delta_i(r)$ 都非零。
+
+\NotesTopic{存在性与唯一性}
+把每个基乘上对应的目标值，再相加，得到
+\[
+   q_a(X)=\sum_{j=0}^{n-1}a_{j+1}\delta_j(X). \tag{2.8}
+\]
+每项次数至多为 $n-1$。代入 $i$，只有第 $i$ 项留下，取值为 $a_{i+1}$，这就证明了存在性。若还有另一个解 $q'$，则 $q_a-q'$ 次数至多为 $n-1$，却有 $n$ 个不同的根。由事实 2.2 它只能是零多项式。
+
+\NotesBox{次数上限的作用。}{令 $Z_H(X)=\prod_{k\in H}(X-k)$。所有 $q_a+Z_Hs$ 都与 $q_a$ 在 $H$ 上相同，$s$ 可取任意多项式。反过来，任一插值解与 $q_a$ 之差都被 $Z_H$ 整除。取次数小于 $n$ 的余式，就从所有可能的延拓中选出唯一代表。}
+
+\NotesTopic{用常数表检查基函数}
+把所有 $a_i$ 设为 $1$。常数多项式 $1$ 满足插值条件，由唯一性可知 $\sum_{i=0}^{n-1}\delta_i(X)=1$ 对整个域成立。基值之和若不为 $1$，就应检查符号与索引。单个权重则可以取 $0,1$ 以外的值。
+
+\NotesSection{低次扩展与系统编码}
+  {比较系数表与取值表，追踪同一消息的两种码字。}{3}{5}
+\NotesReading
+一元低次扩展（low-degree extension，LDE）将 $H$ 上的表扩展到整个域。用 $q_a$ 表示扩展多项式，用 $\operatorname{LDE}(a)$ 表示它的完整求值表。按 $0,1,\ldots,p-1$ 排列后，
+\[
+  \operatorname{LDE}(a)=\bigl(\underbrace{a_1,\ldots,a_n}_{H\text{ 上的原始表项}},
+       q_a(n),\ldots,q_a(p-1)\bigr).
+\]
+原消息原样出现在码字中，这称为系统编码（systematic encoding）。若两份消息不同，它们的扩展在某个节点已不同，故差多项式非零。相对距离下界仍为 $1-(n-1)/p$。
+
+\NotesTopic{同一消息对应的多项式为何变了}
+继续取 $a=(2,1,1)$、$b=(2,1,0)$，在 $\FF_{11}$ 中用 $H=\{0,1,2\}$ 插值。由式 (2.3)，
+\[
+ \delta_0=\frac{(X-1)(X-2)}2,\quad
+ \delta_1=-X(X-2),\quad
+ \delta_2=\frac{X(X-1)}2 .
+\]
+因此 $q_b=2\delta_0+\delta_1=2-X$，而 $q_a=q_b+\delta_2$。在 $\FF_{11}$ 中 $2^{-1}=6$。按教材图 2.2 计算全表，并与第 03 节对照。
+
+\begin{NotesTable}{l*{11}{c}}
+  $r$ &0&1&2&3&4&5&6&7&8&9&10\\
+  \NotesRowRule
+  $q_a(r)$ &\accentval{2}&\accentval{1}&\accentval{1}&2&4&7&0&5&0&7&4\\
+  \NotesStripe
+  $q_b(r)$ &\accentval{2}&\accentval{1}&\accentval{0}&10&9&8&7&6&5&4&3\\
+  \NotesRowRule
+\end{NotesTable}
+这次差为 $\delta_2$，恰在 $0,1$ 两点为零。两份消息的碰撞率从系数编码的 $1/11$ 变为 $2/11$，但两种映射都有同样的最坏情形保证。
+
+\NotesTopic{同一个多项式的两套坐标}
+设 $u$ 是任意次数小于 $n$ 的多项式。它有两种唯一表示
+\[
+  u(X)=\sum_{i=0}^{n-1}c_i X^i=\sum_{i=0}^{n-1}u(i)\delta_i(X).
+\]
+输入系数向量 $(c_i)_i$ 做 RS 编码，与输入取值向量 $(u(i))_i$ 做 LDE 编码，得到完全相同的求值表。这解释了为什么两种编码的\textbf{码字集合相同}，但给同一向量编码时结果通常不同。后续协议常要同时引用原始表项和域上随机点的取值，系统编码使二者共用一个多项式。
+
+\NotesSection{低次扩展的线性时间求值}
+  {推导相邻基值的递推式，避免逐项重算乘积。}{4}{4}
+\NotesReading
+给定取值表 $a$ 和一点 $r$，只要求 $q_a(r)$。若 $r\in H$，直接读出 $a_{r+1}$。以下设 $r\notin H$。若分别用式 (2.3) 计算 $n$ 个基值，每个都要做长度为 $n-1$ 的连乘，总计 $O(n^2)$ 次域运算。
+
+\NotesTopic{相邻两项如何消去公共因子}
+令 $N_i=\prod_{k\in H\setminus\{i\}}(r-k)$，$D_i=\prod_{k\in H\setminus\{i\}}(i-k)$，则 $\delta_i(r)=N_i/D_i$。从 $i-1$ 移到 $i$，分子恢复因子 $r-(i-1)$，去掉因子 $r-i$，故
+\[
+   \frac{N_i}{N_{i-1}}=\frac{r-i+1}{r-i}.
+\]
+分母左侧的正因子为 $1,\ldots,i$，右侧的负因子为 $-1,\ldots,-(n-1-i)$。写成阶乘即可确定符号，
+\[
+ D_i=(-1)^{n-1-i} i!\,(n-1-i)!,\qquad
+ \frac{D_{i-1}}{D_i}=-\frac{n-i}{i}.
+\]
+把两个比值相乘，得到教材的递推式。注意分母部分要取反向比值。
+\[
+ \boxed{\displaystyle
+ \delta_i(r)=\delta_{i-1}(r)\frac{r-i+1}{r-i}\cdot\frac{-(n-i)}{i}}
+ \qquad(1\le i<n). \tag{2.10}
+\]
+
+\SourceResult{定理 2.4}{对素数 $p\ge n$，计算 $q_a(r)$ 只需 $O(n)$ 次域加、乘与求逆。若 $p=n$，所有点都是节点。其余情形中 $r\notin H$ 且 $1\le i<n$ 保证上述除法合法。}
+
+\NotesTopic{逐项累加的例子}
+在 $\FF_{11}$ 中取 $a=(2,1,1)$、$r=4$。起始值为 $\delta_0(4)=3\cdot2/2=3$。用式 (2.10) 依次得到
+\[
+ \delta_1(4)=3\cdot\frac43\cdot(-2)=-8=3,\qquad
+ \delta_2(4)=3\cdot\frac32\cdot\frac{-1}{2}=-9/4=6.
+\]
+于是 $q_a(4)=2\cdot3+1\cdot3+1\cdot6=15=4$，与上一页的表一致。实现时，先用 $O(n)$ 次域运算计算 $\delta_0(r)$，每生成一个基值就把对应项加到结果中。顺序读取 $a$ 时只需常数个额外域元素，无须显式恢复单项式系数。
+\NotesTopic{实现补充 · 批量求逆}
+域求逆通常比乘法昂贵。若可用 $O(n)$ 空间，可将式 (2.10) 的各个非零分母记为 $b_1,\ldots,b_s$，先计算 $P_0=1$，$P_j=P_{j-1}b_j$。只对总乘积求逆一次，置 $u=P_s^{-1}$。从 $j=s$ 递减至 $1$ 时，在更新前有 $u=P_j^{-1}$，因而
+\[
+ b_j^{-1}=uP_{j-1},\qquad u\gets u b_j=P_{j-1}^{-1}.
+\]
+由此用一次求逆和 $O(s)$ 次乘法得到全部逆元。若 $r$ 是节点，仍应先直接查表，以免把零因子带入总乘积。
+\end{document}

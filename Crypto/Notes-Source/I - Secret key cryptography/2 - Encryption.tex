@@ -1,0 +1,502 @@
+% !TeX encoding = UTF-8
+% !TeX program = xelatex
+% 依赖 Basics/Templates 的 notes.cls（自动载入 math-macros.tex 和 crypto-macros.tex）。
+% 在本文件所在目录下创建临时目录 build，运行以下命令，完成后只需取出 PDF。
+% tectonic -Z search-path=../../../Templates -o build "2 - Encryption.tex"
+% \NotesSection 的四个参数分别是标题、简介、学习难度与重要度，目录由模板自动生成。
+\documentclass{notes}
+\NotesBook{Crypto}
+\NotesChapter{2}{加密}{Encryption}
+
+% Windows 上带空格的 \jobname 可能含有双引号。只在计算辅助文件校验和时去掉引号。
+\ExplSyntaxOn
+\cs_if_exist:NT \RerunFileCheck
+  {
+    \tl_new:N \l_notes_filename_tl
+    \cs_new_eq:NN \NotesFileCheck \RerunFileCheck
+    \cs_set_protected:Npn \RerunFileCheck #1
+      {
+        \tl_set:Nx \l_notes_filename_tl { #1 }
+        \tl_remove_all:Nn \l_notes_filename_tl { " }
+        \exp_args:NV \NotesFileCheck \l_notes_filename_tl
+      }
+  }
+\ExplSyntaxOff
+
+% 默认字号 12 pt，可选参数控制基础行距（单位 pt）。图形均由 TikZ 绘制，无须额外的图片或脚本。
+\newcommand{\ReadingText}[1][17.4]{%
+  \par\linespread{1.13}\fontsize{12pt}{#1pt}\selectfont
+  \setlength{\parskip}{6pt plus 1pt}%
+  \setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{7pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{4pt}%
+  \setlength{\belowdisplayshortskip}{4pt}}
+\newcommand{\Topic}[1]{\par\addvspace{8pt}%
+  {\large\sffamily\bfseries\color{NotesTeal}#1\par}\nopagebreak}
+\newenvironment{StudyTable}[1]{%
+  \par\addvspace{5pt}\begingroup\centering\small\renewcommand{\arraystretch}{1.28}%
+  \setlength{\tabcolsep}{4pt}%
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule
+}{\bottomrule\end{tabular*}\par\endgroup\addvspace{5pt}}
+\newenvironment{StudyFigure}[2]{%
+  \par\addvspace{8pt}\begingroup\setlength{\parskip}{5pt}%
+  {\color{NotesLine}\hrule}\smallskip
+  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #1}\enspace #2\par}%
+  \centering\medskip
+  \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
+\definecolor{NotesAmber}{HTML}{A45421}
+\tikzset{
+  ink/.style={fill=NotesInk!9, text=NotesInk},
+  jade/.style={fill=NotesWash, text=NotesTeal},
+  amber/.style={fill=NotesAmber!10, text=NotesAmber},
+  panel/.style={align=center, rounded corners=2pt, inner sep=5pt},
+  actor/.style={panel, fill=#1, text=white, font=\sffamily\bfseries\small},
+  flow/.style={->, thick, #1},
+  guide/.style={dashed, NotesLine},
+  note/.style={font=\footnotesize, text=NotesMuted}
+}
+
+% 首页图案表示两组置换。
+\AddToHookNext{shipout/foreground}{%
+  \put(432,-122){\begin{tikzpicture}[x=1.63cm,y=0.57cm]
+    \foreach \i in {0,...,3} \foreach \j in {0,...,3}
+      \draw[NotesLine,thin] (0,\i)--(1,\j)--(2,\i);
+    \foreach \i/\j in {0/2,1/0,2/3,3/1}{
+      \draw[NotesTeal,thick] (0,\i)--(1,\j)--(2,\i);
+      \fill[NotesInk] (0,\i) circle (2.6pt) (2,\i) circle (2.6pt);
+      \fill[NotesTeal] (1,\j) circle (2.6pt);}
+  \end{tikzpicture}}}
+\begin{document}
+\NotesContents
+
+% ---------------------------------------------------------------------------
+\NotesSection{香农密码}
+  {从加密表看解密正确性与密文分布。}{2}{4}
+\ReadingText
+
+假如一份密文同时可能来自两条明文，它就保密吗？设两条明文先验等可能，密钥均匀。若有 800 把密钥能把第一条加密成这份密文，只有 600 把能把第二条加密成它，观察者猜第一条的成功率就从 $1/2$ 升到 $800/1400=4/7$。\textbf{泄露可以只表现为概率的变化。} 本章的两种安全定义都在问，观察密文能让这种变化有多大。
+
+\NotesBox{威胁模型。}{收发双方事先共享一个独立均匀的秘密密钥。窃听者知道方案和密钥分布，只观察该密钥下的一份密文。此处讨论单次加密的机密性（confidentiality）。密钥复用、消息完整性和密钥建立都需要额外的安全分析。}
+
+\Topic{固定密钥与固定消息}
+
+香农密码（Shannon cipher）$\mathcal E=(E,D)$ 定义在有限的密钥、明文和密文空间 $(\mathcal K,\mathcal M,\mathcal C)$ 上。小写 $k,m,c$ 表示取值，大写 $K,M,C$ 表示随机变量。
+\[
+  E:\mathcal K\times\mathcal M\to\mathcal C,\qquad
+  D:\mathcal K\times\mathcal C\to\mathcal M.
+\]
+
+\textbf{正确性（correctness）} 要求 $\forall k,m,\ D(k,E(k,m))=m$。固定 $k$，若两个明文加密到相同的 $c$，对它解密就必须同时得到两个明文，故 $m\mapsto E(k,m)$ 是单射。于是 $|\mathcal C|\ge|\mathcal M|$。这只说明接收者能还原明文，恒等映射也满足它。
+
+\textbf{完美安全（perfect security，定义 2.1）} 固定消息，令 $K$ 在 $\mathcal K$ 上均匀分布。记
+\[
+  P_m(c)=\Pr[E(K,m)=c].
+\]
+
+要求所有 $m_0,m_1\in\mathcal M$ 和 $c\in\mathcal C$ 都满足 $P_{m_0}(c)=P_{m_1}(c)$。把 $P_m(c)$ 写成矩阵，每一行就是固定一条消息后密文的分布。\textbf{各行必须相同，同一行中的不同项可以不相等。}
+
+例如两比特一次一密的加密表如下。每个格子是密文，每行对应一条消息，每列对应一把密钥。
+
+\begin{StudyTable}{ccccc}
+  \textbf{$m\backslash k$} & \textbf{00} & \textbf{01} & \textbf{10} & \textbf{11} \\
+  \midrule
+  00 & 00 & 01 & 10 & 11 \\
+  01 & 01 & 00 & 11 & 10 \\
+  10 & 10 & 11 & 00 & 01 \\
+  11 & 11 & 10 & 01 & 00 \\
+\end{StudyTable}
+
+沿列读，密文不重复，所以可解密。沿行数，每种密文都出现一次，所以均匀选列时，每行都诱导相同的密文分布。
+
+% ---------------------------------------------------------------------------
+\NotesSection{完美安全的等价条件}
+  {用密钥计数、谓词检验和后验分布刻画保密性。}{3}{4}
+\ReadingText
+
+下列三种方法分别适合分析具体方案、构造反例和解释安全含义。
+
+\textbf{数密钥（定理 2.1）。} 记 $N_{m,c}=|\{k:E(k,m)=c\}|$。由均匀采样，
+\[
+  P_m(c)=\frac{N_{m,c}}{|\mathcal K|}.
+\]
+
+所以对每个固定的 $c$，只要 $N_{m,c}$ 与 $m$ 无关即可。若密钥分布有偏，须把计数换成对应密钥的概率之和。
+
+\textbf{看任意检验（定理 2.3）。} 对布尔谓词（predicate）$\phi$，令 $S=\{c:\phi(c)=1\}$，则
+\[
+  \Pr[\phi(E(K,m))=1]=\sum_{c\in S}P_m(c).
+\]
+
+逐点相等推出任意检验的接受概率相等。反向只需取单点检验 $\phi(x)=\indicate{x=c}$。要否定完美安全，只需找一个事件，使它在两条消息下的概率不同。
+
+\textbf{看后验分布（定理 2.4）。} 取任意明文先验 $\pi_m=\Pr[M=m]$，假设 $K$ 与 $M$ 独立，令 $C=E(K,M)$。若各行公共值为 $P(c)$，则
+\[
+  \begin{aligned}
+  \Pr[C=c,M=m]&=\pi_mP_m(c)=\pi_mP(c),\\
+  \Pr[C=c]&=\sum_{u\in\mathcal M}\pi_u P(c)=P(c),\\
+  \Pr[M=m\mid C=c]&=\frac{\pi_mP(c)}{P(c)}=\pi_m
+  \qquad(P(c)>0).
+  \end{aligned}
+\]
+
+因此 $M$ 与 $C$ 独立。即使某条消息本来就有九成概率，完美安全也只保证看到密文后仍是九成。反过来，从某个先验下的独立性推出定义 2.1，需要该先验有\textbf{全支撑}，即每个 $\pi_m>0$，这样才能逐项除以 $\pi_m$。若先验只允许一条明文，明文恒定，任何方案都会通过独立性检验。
+
+\NotesBox{回到开头的例子。}{由贝叶斯公式，后验赔率等于先验赔率乘似然比。两条明文先验相同，看到特定密文后，它们的赔率变成 $800:600=4:3$。若想保持任意先验不变，每个可达密文对应的似然比都应为 1。}
+
+% ---------------------------------------------------------------------------
+\NotesSection{一次一密与密钥下界}
+  {证明一次一密达到香农下界，分析长度泄露。}{2}{4}
+\ReadingText
+
+一次一密（one-time pad，OTP，例 2.1、定理 2.2）令 $\mathcal K=\mathcal M=\mathcal C=\bits^L$。
+\[
+  E(k,m)=k\oplus m,\qquad D(k,c)=k\oplus c.
+\]
+
+\begin{itemize}
+  \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+  \item 正确性来自 $k\oplus(k\oplus m)=(k\oplus k)\oplus m=m$。
+  \item 对任意 $m,c$，方程 $k\oplus m=c$ 的唯一解为 $k=m\oplus c$，所以 $P_m(c)=2^{-L}$。
+  \item 对模 $n$ 加法版，$c=m+k\bmod n$，唯一解为 $k=c-m\bmod n$。这里用到加法群上的平移是双射，$n$ 可以是合数。
+\end{itemize}
+
+\begin{StudyTable}{p{.22\linewidth}p{.47\linewidth}p{.24\linewidth}}
+  \textbf{方案} & \textbf{可以观察什么} & \textbf{判断} \\
+  \midrule
+  定长 OTP & 每个密文的概率都是 $2^{-L}$ & 完美安全 \\
+  变长 OTP，取密钥前 $\ell$ 位异或 & 密文长度等于 $\ell$。固定 $\ell$ 时，每个对应密文有 $2^{L-\ell}$ 把兼容密钥 & 跨长度可区分，等长时分布相同 \\
+  逐字符使用同一个置换的替换密码 & 明文 AA 的密文前两位必相等，AB 的必不同 & 即使等长也能完全区分 \\
+\end{StudyTable}
+
+这解释了为什么定义中强调「一次」。同一 OTP 密钥使用两次会给出 $C_1\oplus C_2=M_1\oplus M_2$。另外，把密文改成 $c\oplus\delta$，接收者会得到 $m\oplus\delta$。可见单次完美保密与检测篡改是两项独立要求。
+
+\Topic{香农定理}
+
+\textbf{香农定理（Shannon’s theorem，定理 2.5）。} 完美安全的香农密码满足 $|\mathcal K|\ge|\mathcal M|$。
+
+取一个实际可达的 $c=E(k_0,m_0)$，所以 $P_{m_0}(c)>0$。完美安全强制每个 $P_m(c)>0$。于是每条 $m$ 都要有至少一把密钥使它加密成 $c$。由正确性，同一把密钥无法把两个不同明文映到这个 $c$。故
+\[
+  \mathcal M=\{D(k,c):k\in\mathcal K\},
+  \qquad |\mathcal M|\le|\mathcal K|.
+\]
+
+若明文覆盖全部 $L$ 比特串，而密钥只有 $\kappa$ 比特，就有 $2^L\le 2^\kappa$，即 $\kappa\ge L$。定长 OTP 达到下界。注意此处比较的是\textbf{空间基数}，若合法消息只是长编码中的一个小集合，不能直接把编码长度代入。
+
+\textbf{历史注记。} 教材将一次一密的历史追溯到 Vernam 在 1917 年的工作，并提到更早发现的可能性。该版相关引证尚待补全。
+
+% ---------------------------------------------------------------------------
+\NotesSection{语义安全}
+  {比较等长消息的加密实验，定义对手的优势。}{3}{5}
+\ReadingText[16.8]
+
+计算密码（computational cipher）要求加解密高效。加密可以使用内部随机性 $\rho$，写作 $c=E(k,m;\rho)$。解密是确定性的，可以输出拒绝符号 $\bot$。对每个合法 $k,m$，凡是可能由加密算法产生的 $c$ 都必须解回 $m$，即
+\[
+  \Pr_{\rho}[D(k,E(k,m;\rho))=m]=1.
+\]
+
+固定 $k$ 后，不同消息对应的\textbf{密文分布支撑集互不相交}，否则解密会有歧义。观察者并不知道 $k$，安全实验要比较的是对密钥和内部随机性一起取平均后的分布。
+
+本书用单次不可区分性（indistinguishability）定义语义安全（semantic security，SS）。相对于完美安全，变化有三处。只比较等长消息，只考虑高效生成消息并检验密文的对手，允许优势随安全参数可忽略。
+
+\textbf{安全游戏 2.1。} 双方知道安全参数 $\lambda$，实验编号 $b\in\bits$ 对对手保密。下图中 $\leftarrow_R$ 对集合表示均匀采样，对算法表示运行随机算法。
+
+% 时间从上向下，仅允许一次等长挑战。b 是实验编号，不发给对手。
+\begin{StudyFigure}{图 01}{语义安全游戏 · 固定实验编号 $b$}
+  \draw[guide] (0,.3)--(0,5.15) (9.4,.3)--(9.4,5.15);
+  \node[actor=NotesInk,minimum width=5cm] at (0,0) {挑战者（Challenger）};
+  \node[actor=NotesTeal,minimum width=5cm] at (9.4,0) {对手（Adversary）$\AdvA$};
+  \node[panel,ink] at (0,.86) {$\Lambda\leftarrow_R P(\lambda)$};
+  \draw[flow=NotesInk] (0,1.22)--node[above]{公开参数 $\Lambda$}(9.4,1.22);
+  \node[panel,jade] at (9.4,1.8) {选消息，保留状态 $s$};
+  \draw[flow=NotesTeal] (9.4,2.24)--node[above]{一对等长消息 $(m_0,m_1)$}(0,2.24);
+  \node[panel,ink] at (0,2.99) {$k\leftarrow_R\mathcal K_{\lambda,\Lambda}$\\$c\leftarrow_R E(k,m_b)$};
+  \draw[flow=NotesInk] (0,3.68)--node[above]{挑战密文 $c$}(9.4,3.68);
+  \node[panel,jade] at (9.4,4.25) {由 $s,c$ 计算 $\hat b$};
+  \draw[flow=NotesTeal] (9.4,4.78)--node[above]{输出比特 $\hat b$}(0,4.78);
+  \node[note] at (4.7,5.31) {时间从上向下。两次实验只改变被加密的消息，观察的事件均为 $\hat b=1$。};
+\end{StudyFigure}
+
+令 $p_b=\Pr[\hat b=1\mid\text{实验 }b]$。两个实验使用同一个对手，概率涵盖公开参数、密钥、加密和对手的全部随机性。按定义 2.2，
+\[
+  \boxed{\operatorname{SSadv}[\AdvA,\mathcal E](\lambda)=|p_1-p_0|.}
+\]
+
+对每个高效的 $\AdvA$，此函数都可忽略，才称方案语义安全。$p_0$ 和 $p_1$ 统计的都是\textbf{输出 1} 的概率，不能把两项都解释成猜对的概率。
+
+\textbf{等长限制的作用。} 长度函数 $\ell$ 是方案公开指定的。若全部消息算作同长，所有消息对都可提交。变长 OTP 在每个长度类内都给出均匀密文，故其 SS 优势恒为零。若应用用不同长度编码两个选项，观察长度仍可能暴露全部选择。
+
+% ---------------------------------------------------------------------------
+\NotesSection{区分优势与猜测优势}
+  {证明区分优势是猜测优势的两倍，梳理归约步骤。}{3}{5}
+\ReadingText
+
+安全游戏 2.4 让挑战者均匀抽取一个隐藏比特 $b$，再运行对应实验。由全概率公式，
+
+\begin{StudyFigure}{图 02}{猜测隐藏比特 · 把两条获胜路径相加}
+  \node[panel,ink,minimum width=3.2cm] (coin) at (0,0) {挑战者抽取隐藏位\\$b\leftarrow_R\bits$};
+  \foreach \b/\y/\c/\colorname in {0/-1/ink/NotesInk,1/1/jade/NotesTeal}{
+    \node[panel,\c,minimum width=3.5cm] (exp\b) at (5,\y) {返回 $E(k,m_{\b})$};
+    \draw[flow=\colorname] (coin.east)--node[sloped,above]{$1/2$}(exp\b.west);
+    \draw[flow=\colorname] (exp\b.east)--node[above]{$\AdvA$ 猜 $\hat b=\b$}(10,\y);}
+  \node[panel,ink,minimum width=3.5cm] at (11.8,-1) {$\frac12(1-p_0)$};
+  \node[panel,jade,minimum width=3.5cm] at (11.8,1) {$\frac12 p_1$};
+  \node[note] at (11.8,1.78) {对总胜率的贡献};
+  \node[note] at (3.6,1.78) {对手先提交一对等长明文，获胜条件为 $\hat b=b$。};
+\end{StudyFigure}
+\[
+  \begin{aligned}
+  \Pr[\hat b=b]
+   &=\tfrac12\Pr[\hat b=0\mid b=0]+\tfrac12\Pr[\hat b=1\mid b=1]\\
+   &=\tfrac12(1-p_0+p_1),\\
+  \operatorname{SSadv}^{*}
+   &=\left|\Pr[\hat b=b]-\tfrac12\right|
+   =\tfrac12|p_1-p_0|.
+  \end{aligned}
+\]
+
+\textbf{定理 2.10} 给出 $\operatorname{SSadv}=2\operatorname{SSadv}^{*}$。例如 $p_0=0.2,p_1=0.8$，区分优势为 $0.6$，猜对概率为 $0.8$，猜测优势为 $0.3$。若输出标签反了，翻转输出即可，绝对值消除了这种方向差异。该换算适用于任意等先验的两实验游戏。
+
+对固定的两条消息和公开参数，若允许任意检验，最大概率差就是两种密文分布的\textbf{统计距离}（statistical distance），证明见附录 B 的统计距离推导。完美安全要求该距离为零。计算安全只约束高效对手能实现的差值，统计上最优的检验未必能高效计算。
+
+\Topic{安全归约的基本结构}
+
+安全归约（security reduction）的证明方向值得先写清。要证明「SS 安全 $\Rightarrow$ 性质 $X$ 安全」，给定任意试图破坏 $X$ 的高效算法 $\AdvA$，构造一个使用 $\AdvA$ 的 SS 对手 $\mathcal B$。如果能证明
+\[
+  \operatorname{Adv}_X(\AdvA)
+  \le q(\lambda)\operatorname{SSadv}[\mathcal B,\mathcal E](\lambda)
+  +\nu(\lambda),
+\]
+
+其中 $q$ 有多项式上界，$\nu$ 可忽略，且 $\mathcal B$ 仍然高效，结论就成立。下面三个构造都只运行一次 $\AdvA$。关键在于验证\textbf{送给它的输入分布}，并逐个实验计算 $\mathcal B$ 输出 1 的概率。
+
+% ---------------------------------------------------------------------------
+\NotesSection{消息恢复归约}
+  {由消息恢复构造区分器，检验等长假设。}{4}{4}
+\ReadingText[16.7]
+
+令 $M$ 均匀取自 $\mathcal M$，对手收到 $C\leftarrow_R E(K,M)$，输出 $\widehat M\in\mathcal M$。完全忽略密文时，猜中概率为 $1/|\mathcal M|$。记
+\[
+  p=\Pr[\widehat M=M],\qquad
+  \operatorname{MRadv}[\AdvA,\mathcal E]
+  =\left|p-\frac1{|\mathcal M|}\right|.
+\]
+
+\textbf{先在固定长度、可高效均匀采样的消息空间上证明。} $\mathcal B$ 独立均匀抽取 $m_0,m_1$，提交二者，把挑战密文转交给 $\AdvA$。收到 $\hat m$ 后，输出 $\indicate{\hat m=m_1}$。
+
+\begin{StudyFigure}{图 03}{消息恢复游戏 · 恢复器只能看到挑战密文}
+  \foreach \x/\c/\who in {0/NotesInk/SS 挑战者,6.2/NotesTeal/归约算法 $\mathcal B$,12.4/NotesAmber/恢复器 $\AdvA$}{
+    \node[actor=\c,minimum width=3.6cm] at (\x,0) {\who};
+    \draw[guide] (\x,.36)--(\x,4.15);}
+  \draw[flow=NotesTeal] (6.2,1.28)--node[above]{独立抽取 $m_0,m_1$}(0,1.28);
+  \draw[flow=NotesInk] (0,2.24)--node[above]{$c\leftarrow_R E(k,m_b)$}(6.2,2.24);
+  \draw[flow=NotesTeal] (6.2,2.24)--node[above]{转交 $c$}(12.4,2.24);
+  \draw[flow=NotesAmber] (12.4,3.18)--node[above]{猜测 $\hat m$}(6.2,3.18);
+  \draw[flow=NotesTeal] (6.2,4.05)--node[above]{输出 $\indicate{\hat m=m_1}$}(0,4.05);
+\end{StudyFigure}
+
+\begin{StudyTable}{lll}
+  \textbf{挑战明文} & \textbf{$\AdvA$ 看见什么} & \textbf{$\mathcal B$ 输出 1 的概率} \\
+  \midrule
+  $m_1$ & 待恢复的均匀消息 $m_1$ 的密文 & $p_1=p$ \\
+  $m_0$ & 与目标 $m_1$ 独立的密文 & $p_0=1/\lvert\mathcal M\rvert$ \\
+\end{StudyTable}
+
+第二行是证明的关键。即使 $\hat m$ 的分布极不均匀，只要它与均匀的 $m_1$ 独立，就有
+\[
+  \Pr[\hat m=m_1]=\sum_{u\in\mathcal M}\Pr[\hat m=u]\Pr[m_1=u]
+  =\frac1{|\mathcal M|}.
+\]
+
+所以 $\operatorname{SSadv}[\mathcal B,\mathcal E]=\operatorname{MRadv}[\AdvA,\mathcal E]$。采样时允许 $m_0=m_1$，强制两者不同会破坏这里用到的独立性。
+
+\NotesBox{适用条件。}{定理 2.7 未显式写出前述限制。游戏 2.1 要求消息等长，而从整个变长空间独立抽两次未必等长。定义 2.10 也只保证密钥空间可高效均匀采样。因而对任意消息空间，原证明有缺口。}
+
+\textbf{补充反例。} 取 $\mathcal M=\{0,1,00,01\}$，用独立均匀的一比特密钥异或末位，保持长度和可能存在的首位 0 不变。每个长度类内，两条消息的密文分布相同，故 SS 优势为零。消息在四个选项上均匀时，观察长度便能把候选缩减到两个，猜中率为 $1/2$，比原基线 $1/4$ 高出 $1/4$。对所有 $\lambda$ 沿用此例，差值恒定。修正方法是把游戏限定在一个可高效均匀采样的长度类中，并把基线改成该类大小的倒数。
+
+% ---------------------------------------------------------------------------
+\NotesSection{奇偶预测归约}
+  {翻转末位保持均匀分布，反转预测的成败。}{4}{4}
+\ReadingText
+
+令 $M$ 均匀取自 $\bits^L$，$L\ge 1$。明文的奇偶位为 $\pi(m)=m[1]\oplus\cdots\oplus m[L]$，先验取 0、1 各一半。设预测器 $\AdvA$ 的成功率为 $1/2+\varepsilon$，其优势为 $|\varepsilon|$。
+
+只知道\textbf{平均}成功率，随手挑一条偶校验消息和一条奇校验消息并不足够。预测器可能恰好在这两条消息上表现很差。为此构造相关消息对
+\[
+  m_0\leftarrow_R\bits^L,\qquad m_1=m_0\oplus(0^{L-1}\Vert1).
+\]
+
+翻转末位是双射，故两条消息各自都均匀，且 $\pi(m_1)=1-\pi(m_0)$。$\mathcal B$ 将挑战密文交给 $\AdvA$，若其输出等于 $\pi(m_0)$ 就输出 1。
+
+\begin{StudyFigure}{图 04}{奇偶预测 · 翻转末位改变成功事件}
+  \node[note] at (4,0) {本轮示例取 $m_0=1010$，翻转末位得到 $m_1=1011$。本轮归约算法检查预测值是否为 $\pi(m_0)=0$。};
+  \foreach \b/\x/\m/\col/\bg in {0/0/1010/NotesInk/ink,1/8/1011/NotesTeal/jade}{
+    \node[actor=\col,minimum width=7cm] (start\b) at (\x,.88) {实验 $\b$　挑战者加密 $\m$};
+    \node[panel,\bg,minimum width=7cm] (predict\b) at (\x,2.26) {预测器收到密文，目标奇偶位为 $\b$};
+    \draw[flow=\col] (start\b)--(predict\b);
+    \node[panel,\bg,minimum width=7cm] (end\b) at (\x,4)
+      {\ifnum\b=0 预测正确时 $\mathcal B$ 输出 1\\$p_0=1/2+\varepsilon$\else
+         预测错误时 $\mathcal B$ 输出 1\\$p_1=1/2-\varepsilon$\fi};
+    \draw[flow=\col] (predict\b)--(end\b);}
+  \node[note] at (4,5.06) {概率是对均匀的 $m_0$、密钥及算法随机性取平均，图中给出的单轮消息只用于说明奇偶关系。};
+\end{StudyFigure}
+\[
+  \begin{aligned}
+  p_0&=\Pr[\text{预测正确}]=\tfrac12+\varepsilon,\\
+  p_1&=\Pr[\text{预测错误}]=\tfrac12-\varepsilon,\\
+  \operatorname{SSadv}[\mathcal B,\mathcal E]
+  &=2|\varepsilon|=2\operatorname{Parityadv}[\AdvA,\mathcal E].
+  \end{aligned}
+\]
+
+这里有意让 $m_0,m_1$ 相关。上一证明靠独立性产生随机猜测基线，这一证明靠确定的相反关系把成功事件变为失败事件。
+
+\NotesBox{补充辨析。}{设明文是均匀的 $L$ 比特串，公开第一位，其余 $L-1$ 位用 OTP。恢复整条消息的最优成功率只有 $2^{-(L-1)}$，相对基线的增量为 $2^{-L}$，取 $L=\lambda$ 时可忽略。可只要提交首位不同的两条消息，区分优势就达到 1。这说明只检查整条消息恢复率会忽略局部信息的泄露。}
+
+% ---------------------------------------------------------------------------
+\NotesSection{真实与理想实验}
+  {以轮盘游戏为例，量化密文对胜率的影响。}{3}{5}
+\ReadingText[16.5]
+\setlength{\parskip}{4pt}
+
+教材的轮盘模型中，$r$ 均匀取自 $\{0,\ldots,36\}$，37 个数使用等长编码。玩家看到密文才选择高、低、奇、偶中的一项。每项覆盖 18 个数，0 总是输。记 $W(r,a)$ 为选择 $a$ 时的获胜指示函数。
+
+\begin{StudyFigure}{图 05}{真实世界与理想世界 · 只替换密文中的值}
+  \node[panel,ink,minimum width=3.4cm] (r) at (0,1.5) {均匀抽取 $r$\\$0\le r\le36$};
+  \node[actor=NotesInk,minimum width=4.4cm] (real) at (5.6,.18) {真实世界\\$c\leftarrow_R E(K,r)$};
+  \node[actor=NotesTeal,minimum width=4.4cm] (ideal) at (5.6,2.85) {理想世界\\$c\leftarrow_R E(K,0)$};
+  \node[panel,jade,minimum width=3.9cm] (bet) at (11.65,1.5) {玩家看密文\\选择 $a$};
+  \node[panel,amber,minimum width=4.4cm] (outcome) at (11.65,3.86) {用 $W(r,a)$ 结算};
+  \draw[flow=NotesInk] (r.east)--(real.west);
+  \draw[flow=NotesTeal] (r.east)--(ideal.west);
+  \draw[flow=NotesInk] (real.east)--(bet.west);
+  \draw[flow=NotesTeal] (ideal.east)--(bet.west);
+  \draw[flow=NotesAmber] (bet)--(outcome);
+  \draw[flow=NotesAmber] (r.south)|-node[pos=.76,fill=white]{始终保留真实 $r$}(outcome.west);
+\end{StudyFigure}
+
+\begin{StudyTable}{lll}
+  \textbf{世界} & \textbf{玩家收到的密文} & \textbf{结算依据} \\
+  \midrule
+  真实 & $E(K,r)$ & $W(r,a)$ \\
+  理想 & $E(K,0)$ & 仍用 $W(r,a)$ \\
+\end{StudyTable}
+
+理想世界中，选择 $a$ 与 $r$ 独立。按 $a$ 条件化，任一选择获胜概率都为 $18/37$，故平均后不变。归约算法自己抽取 $r$，提交 $(r,0)$，把挑战密文交给玩家，最后输出 $W(r,a)$。于是
+\[
+  \left|\Pr[\text{真实世界获胜}]-\frac{18}{37}\right|
+  =\operatorname{SSadv}[\mathcal B,\mathcal E].
+\]
+
+\NotesBox{结算规则。}{这一步只替换\textbf{展示给玩家的信息}。若连结算也改用 0，理想世界的胜率就变为零，无法解释密文带来的额外收益。}
+
+\Topic{三种归约中的输出事件}
+\begin{StudyTable}{lll}
+  \textbf{归约目标} & \textbf{$\mathcal B$ 输出 1 的条件} & \textbf{起作用的分布性质} \\
+  \midrule
+  消息恢复 & $\hat m=m_1$ & 独立均匀的目标消息 \\
+  奇偶预测 & $\hat b=\pi(m_0)$ & 末位翻转保持均匀性 \\
+  轮盘实验 & $W(r,a)=1$ & 理想选择与真实结果独立 \\
+\end{StudyTable}
+
+\textbf{回读安全证明时，先找三个量。} 对手被允许观察什么，理想实验中它靠先验能做到什么，以及从真实实验换到理想实验损失了多少优势。消息恢复的基线来自独立均匀采样，奇偶预测的基线来自对称性，轮盘的基线来自每个选项覆盖相同数量的结果。三个基线都有具体的分布假设。
+
+% ---------------------------------------------------------------------------
+\NotesSection{可忽略函数}
+  {掌握渐近定义及归约中常用的封闭性质。}{3}{5}
+\ReadingText
+
+安全参数（security parameter）$\lambda$ 索引一族实例。函数 $\nu$ 可忽略（negligible），意为
+\[
+  \forall a>0,\ \exists \lambda_0,\ \forall\lambda\ge\lambda_0,\quad
+  |\nu(\lambda)|<\lambda^{-a}.
+\]
+
+等价地，对每个 $a>0$ 都有 $\lambda^a\nu(\lambda)\to0$。从定义推极限时，取指数 $a+1$ 即可把乘积绝对值压到 $1/\lambda$ 以下。反向用收敛后绝对值小于 1 即可。
+
+\begin{StudyTable}{lll}
+  \textbf{函数} & \textbf{判断} & \textbf{理由} \\
+  \midrule
+  $2^{-\lambda}$、$2^{-\sqrt{\lambda}}$、$\lambda^{-\log_2\lambda}$ & 可忽略 & 衰减快过任意固定负幂 \\
+  $\lambda^{-100}$ & 不可忽略 & 乘 $\lambda^{100}$ 后恒为 1 \\
+  $2^{-100}$ & 不可忽略 & 固定正数，尽管数值很小 \\
+  偶数时 $1/\lambda$，奇数时 $2^{-\lambda}$ & 不可忽略 & 偶数子序列已违反定义 \\
+\end{StudyTable}
+
+正函数 $N$ 为超多项式（super-polynomial）表示 $1/N$ 可忽略。多项式有界（polynomially bounded）指绝对值受某个固定多项式控制。最后一行函数的倒数既无多项式上界，也不满足超多项式定义。
+
+\textbf{归约中常用的封闭性（事实 2.6）。} 有限个可忽略函数之和仍可忽略。若 $|q(\lambda)|\le C\lambda^d$，则
+\[
+  \lambda^a|q(\lambda)\nu(\lambda)|
+  \le C\lambda^{a+d}|\nu(\lambda)|\longrightarrow0.
+\]
+
+因此，只要每项误差都由同一个可忽略函数控制，且项数有多项式上界，总误差就仍可忽略。反过来，若存在一个高效对手和某个常数 $a>0$，使其在无穷多个 $\lambda$ 上取得至少 $\lambda^{-a}$ 的优势，就足以否定安全性。
+
+\NotesBox{量词顺序。}{先固定一个对手，再要求它的优势可忽略。每个对手对应的阈值可以不同。一条上界若只对某些安全参数成立，就要继续检查它能否覆盖所有充分大的参数。}
+
+% ---------------------------------------------------------------------------
+\NotesSection{算法效率与安全参数}
+  {区分公开参数和秘密密钥，分析拒绝采样的耗时。}{3}{5}
+\ReadingText
+
+\begin{itemize}
+  \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+  \item \textbf{系统参数（system parameter）。} $\Lambda\leftarrow_R P(\lambda)$ 公开，决定具体的 $\mathcal K_{\lambda,\Lambda},\mathcal M_{\lambda,\Lambda},\mathcal C_{\lambda,\Lambda}$。例如模加 OTP 的公开模数 $n$ 是系统参数，秘密量是 $k$。SS 优势包含对 $\Lambda$ 的抽样。
+  \item \textbf{算法效率（定义 2.8）。} 存在统一的多项式界 $t$ 和可忽略函数 $\nu$，使得对每个 $\lambda$ 和所有长度受指定多项式限制的输入 $x$ 都有 $\Pr[T(\lambda,x)>t(\lambda)]\le\nu(\lambda)$。书中允许极小概率超时，另行假定所讨论的算法以概率 1 停机。它比严格的最坏情形概率多项式时间（PPT）约定更宽松。
+  \item \textbf{空间与正确性（定义 2.9–2.10）。} 三个空间的元素编码长度有多项式上界，成员资格可高效判定。密钥可高效均匀抽样，消息有高效可计算的长度函数。正确性对每组合法参数、密钥、消息以及加密输出支撑集中的每个密文成立。
+  \item \textbf{交互与封装（定义 2.11–2.12）。} 对手可跨轮保存状态，效率约束在任意环境中运行的累计开销。基本封装（elementary wrapper）只调用一个对手实例，接口自身耗时以 $\lambda+I$ 的多项式为界，允许可忽略的超时概率，$I$ 是截至当时的交互次数。这样高效对手经过封装仍高效，多个封装也能组合。
+\end{itemize}
+
+例如从 $\{0,\ldots,n-1\}$ 均匀取样，设 $n\ge 2$，令 $t=\ceil{\log_2 n}$，每次取 $t$ 个随机比特得到 $u$，若 $u\ge n$ 就重试。单次接受概率 $n/2^t>1/2$，连续 $\lambda$ 次失败的概率至多 $2^{-\lambda}$。这解释了效率定义如何容纳没有固定重试次数的精确均匀采样。
+
+\Topic{拒绝采样的一个实例}
+从模 13 的剩余类均匀抽样。每次取四个随机比特，得到 0 到 15 中的一个整数。接受 0 到 12，拒绝 13、14、15 后重新抽取。每个合法结果的单次概率都为 $1/16$。
+\[
+  \Prob{\text{最终输出 }u}
+  =\sum_{j=0}^{\infty}\left(\frac3{16}\right)^j\frac1{16}
+  =\frac1{13}.
+\]
+
+如果直接对 16 个候选值取模 13，结果 0、1、2 各有两个原像，其余结果只有一个。拒绝多余候选值保留了均匀性，同时使连续失败的概率按几何级数衰减。
+
+% ---------------------------------------------------------------------------
+\NotesSection{嵌套加密与匿名路由}
+  {仅一层密钥保密时，区分内容保密与身份匿名。}{4}{3}
+\ReadingText
+
+单个代理若只收到一条消息，转发一条消息，观察者就能关联两端。混合节点（mix）收集一批密文，解密后随机打乱顺序再转发。若要降低对单节点的信任，发送者可以使用洋葱路由（onion routing）。
+\[
+  \begin{aligned}
+  c_1&=E(k_D,\langle\mathrm{Bob},m\rangle),\\
+  c_2&=E(k_C,\langle\mathrm{David},c_1\rangle).
+  \end{aligned}
+\]
+
+\begin{StudyFigure}{示意图}{两层加密的转发路径}
+  \foreach \x/\who/\role/\c in {0/Alice/发送者/ink,4.35/Carol/解开外层/jade,
+                              8.7/David/解开内层/jade,13.05/Bob/接收者/ink}{
+    \node[panel,\c,minimum width=2.4cm] (\who) at (\x,0) {\textsf{\textbf{\who}}};
+    \node[note] at (\x,.86) {\role};}
+  \draw[flow=NotesInk] (Alice)--node[above]{$c_2$}(Carol);
+  \draw[flow=NotesInk] (Carol)--node[above]{$c_1$}(David);
+  \draw[flow=NotesInk] (David)--node[above]{$m$}(Bob);
+\end{StudyFigure}
+
+Carol 能把 Alice 与 $c_1$ 关联起来，David 能把 $c_1$ 与最终消息关联起来。若二者共享记录，路径就会暴露。匿名还需要批内消息有足够相似的长度、时序和路由特征，建立内层密钥时也不能向 David 暴露 Alice 身份。
+
+\Topic{部分密钥泄露下的安全性}
+
+令 $c_0=m$，由内向外依次计算 $c_i\leftarrow_R E(k_i,c_{i-1})$，解密按 $n,n-1,\ldots,1$ 的顺序进行。对手先提交等长 $m_0,m_1$ 和要隐藏的层号 $d$，挑战者独立均匀选取全部密钥，返回 $m_b$ 的最外层密文以及除 $k_d$ 外的所有密钥。
+
+定理 2.12 对常数 $n>0$ 给出优势关系
+\[
+  \operatorname{NE}^{(n)}\operatorname{adv}[\AdvA,\mathcal E]
+  =\operatorname{SSadv}[\mathcal B,\mathcal E].
+\]
+
+理解等式的关键是隐藏层 $d$。内层的密钥已知，可以准备好两个候选输入。第 $d$ 层交给 SS 挑战者。其余外层也都能由归约算法自行生成。由于 $d$ 提前给出，无需猜测层号，优势没有额外的 $n$ 倍损失。
+
+\NotesBox{适用条件。}{嵌套需要每一层的输出可作为下一层的合法输入，且送入隐藏层的两份候选输入等长。例如采用长度由输入长度决定的格式，或显式填充。一般的定义 2.10 没有自动保证这些性质。此处的实验只刻画从外层密文和部分密钥获知消息内容的能力，未涵盖流量分析或主动篡改下的整套匿名协议。}
+
+\end{document}

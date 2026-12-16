@@ -1,0 +1,375 @@
+% !TeX encoding = UTF-8
+% !TeX program = xelatex
+% 依赖 Basics/Templates 的 notes.cls（自动载入 math-macros.tex 和 crypto-macros.tex）。
+% 在本文件所在目录下创建临时目录 build，运行以下命令，完成后只需取出 PDF。
+% tectonic -Z search-path=../../../Templates -o build "A - Basic number theory.tex"
+% \NotesSection 的四个参数分别是标题、简介、学习难度与重要度，目录由模板自动生成。
+\documentclass{notes}
+\NotesBook{Crypto}
+\NotesAppendix{A}{初等数论}{Basic number theory}
+
+% Windows 上带空格的 \jobname 可能含有双引号。只在计算辅助文件校验和时去掉引号。
+\ExplSyntaxOn
+\cs_if_exist:NT \RerunFileCheck
+  {
+    \tl_new:N \l_notes_filename_tl
+    \cs_new_eq:NN \NotesFileCheck \RerunFileCheck
+    \cs_set_protected:Npn \RerunFileCheck #1
+      {
+        \tl_set:Nx \l_notes_filename_tl { #1 }
+        \tl_remove_all:Nn \l_notes_filename_tl { " }
+        \exp_args:NV \NotesFileCheck \l_notes_filename_tl
+      }
+  }
+\ExplSyntaxOff
+
+% 默认字号 12 pt，可选参数控制基础行距（单位 pt）。图形均由 TikZ 绘制，无须额外的图片或脚本。
+\newcommand{\ReadingText}[1][17.4]{%
+  \par\linespread{1.13}\fontsize{12pt}{#1pt}\selectfont
+  \setlength{\parskip}{6pt plus 1pt}%
+  \setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{7pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{4pt}%
+  \setlength{\belowdisplayshortskip}{4pt}}
+\newcommand{\Topic}[1]{\par\addvspace{8pt}%
+  {\large\sffamily\bfseries\color{NotesTeal}#1\par}\nopagebreak}
+\newenvironment{StudyTable}[1]{%
+  \par\addvspace{5pt}\begingroup\centering\small\renewcommand{\arraystretch}{1.28}%
+  \setlength{\tabcolsep}{4pt}%
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule
+}{\bottomrule\end{tabular*}\par\endgroup\addvspace{5pt}}
+\newenvironment{StudyFigure}[2]{%
+  \par\addvspace{8pt}\begingroup\setlength{\parskip}{5pt}%
+  {\color{NotesLine}\hrule}\smallskip
+  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #1}\enspace #2\par}%
+  \centering\medskip
+  \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
+\definecolor{NotesAmber}{HTML}{A45421}
+\tikzset{
+  ink/.style={fill=NotesInk!9, text=NotesInk},
+  jade/.style={fill=NotesWash, text=NotesTeal},
+  amber/.style={fill=NotesAmber!10, text=NotesAmber},
+  panel/.style={align=center, rounded corners=2pt, inner sep=5pt},
+  actor/.style={panel, fill=#1, text=white, font=\sffamily\bfseries\small},
+  flow/.style={->, thick, #1},
+  guide/.style={dashed, NotesLine},
+  note/.style={font=\footnotesize, text=NotesMuted}
+}
+
+% 七阶循环群，步长分别为 2 和 3。
+\AddToHookNext{shipout/foreground}{%
+  \put(432,-122){\begin{tikzpicture}[x=1cm,y=1cm]
+    \foreach \x/\s/\c in {0/2/NotesTeal,1.7/3/NotesInk}{
+      \begin{scope}[xshift=\x cm]
+        \draw[NotesLine] (0,0) circle (9mm);
+        \foreach \i in {0,...,6}{
+          \draw[\c] ({90+360*\i/7}:.9)--({90+360*(\i+\s)/7}:.9);
+          \fill[\c] ({90+360*\i/7}:.9) circle (1.85pt);}
+      \end{scope}}
+  \end{tikzpicture}}}
+\begin{document}
+\NotesContents
+
+% ---------------------------------------------------------------------------
+\NotesSection{剩余类与逆元}
+  {区分环、域与单位群，用贝祖等式求逆。}{2}{5}
+\ReadingText
+
+从同一个方程 $x^2\equiv4$ 出发。模 7 时只有两个根 $2,5$，模 77 时却有四个根 $2,9,68,75$。为什么次数为 2 的多项式能有四个根？关键在于模 7 得到域，模 77 得到有零因子的环。借助中国剩余定理，还能从两组不同的根恢复 77 的因子。
+
+\Topic{剩余类、单位群与生成元}
+
+$a\equiv b\pmod n$ 意味着 $n\mid(a-b)$。记 $\ZZ_n=\ZZ/n\ZZ$，用 $0,\ldots,n-1$ 代表各个剩余类。同一组数在不同运算下会有不同结构。 下表约定 $p$ 为素数。
+
+\begin{StudyTable}{lp{.26\linewidth}cp{.39\linewidth}}
+  \textbf{记号} & \textbf{运算与结构} & \textbf{单位元} & \textbf{关键性质} \\
+  \midrule
+  $(\ZZ_n,+)$ & 加法循环群 & $0$ & 所有元素都有加法逆元，$1$ 生成全群 \\
+  $\ZZ_n$ & 带加法和乘法的环 & $1$ & 合数模下非零元素可能没有乘法逆元 \\
+  $\ZZ_n^\times$ & 乘法单位群（unit group） & $1$ & 元素恰为与 $n$ 互素的剩余类 \\
+  $\FF_p=\ZZ_p$ & 有限域（finite field） & $1$ & 每个非零元素都可逆 \\
+\end{StudyTable}
+
+\NotesBox{记号约定。}{书中 $G^*$ 表示循环群 $G$ 的全部生成元，又用 $\ZZ_p^*$ 表示模 $p$ 的乘法群。为避免混淆，以下写 $\operatorname{Gen}(G)$ 和 $\ZZ_p^\times$。例如 $2\in\ZZ_7^\times$，但 $2\notin\operatorname{Gen}(\ZZ_7^\times)$。}
+
+模加一次一密只需要加法平移 $k\mapsto m+k$ 可逆。即使 $n$ 为合数，解密仍可直接减去 $k$。只有涉及乘法消去或除法时，才必须检查元素是否为单位。
+
+\Topic{可逆性判据}
+
+对 $n\ge2$，$a$ 在模 $n$ 下可逆当且仅当 $\gcd(a,n)=1$。若 $au\equiv1\pmod n$，则存在整数 $v$ 使 $au+nv=1$，故任何公因数都整除 1。反向由贝祖等式（Bézout’s identity），扩展欧几里得算法能在 $\gcd(a,n)=1$ 时构造这样的 $u,v$。
+
+例如 $1=3\cdot 5-2\cdot7$，所以 $5^{-1}\equiv3\pmod7$。若 $p$ 为奇素数，还可直接看出 $2^{-1}\equiv(p+1)/2\pmod p$。
+
+% ---------------------------------------------------------------------------
+\NotesSection{线性同余与元素阶}
+  {按最大公因数确定解数，用元素阶约化指数。}{3}{5}
+\ReadingText
+
+\textbf{补充 · 线性同余方程的完整分类。} 设 $d=\gcd(a,n)$。从 $ax-b=tn$ 得出 $d\mid b$ 是有解的必要条件。若它成立，把整数等式除以 $d$，得到
+\[
+  \frac ad x\equiv\frac bd\pmod{n/d}.
+\]
+
+当 $d<n$ 时，$\gcd(a/d,n/d)=1$，故约化后的方程有唯一解 $x_0\bmod (n/d)$，提升回模 $n$ 得
+\[
+  x=x_0+j\frac nd\pmod n,\qquad j=0,\ldots,d-1.
+\]
+
+当 $d=n$ 时，原方程化为 $0\equiv b\pmod n$，要么全体解，要么无解。故解的个数始终是 $d$ 或 0。教材的公式 $x=ba^{-1}$ 适用于 $d=1$。
+
+例如 $6x\equiv9\pmod{15}$ 化为 $2x\equiv3\pmod5$，得 $x\equiv4\pmod5$，所以模 15 的解是 $4,9,14$。若把右端改成 8，则 $3\nmid8$，无解。约分时必须同时改变模数。
+
+\Topic{元素阶与费马小定理}
+
+在有限乘法群 $G$ 中，$g$ 的阶（order）是满足 $g^r=1$ 的最小正整数 $r$。它也等于循环子群 $\langle g\rangle$ 的大小。把整数 $a-b$ 除以 $r$ 并考察余数，可得
+\[
+  g^a=g^b\quad\Longleftrightarrow\quad a\equiv b\pmod r.
+\]
+
+拉格朗日定理（Lagrange’s theorem）给出 $r\mid |G|$，因为 $\langle g\rangle$ 的各个陪集大小均为 $r$，且划分整个 $G$。特别地，对 $g\in\FF_p^\times$，
+\[
+  g^{p-1}=(g^r)^{(p-1)/r}=1,
+  \qquad g^{-1}=g^{p-2}.
+\]
+
+前一个等式就是费马小定理（Fermat’s little theorem）。\textbf{底数的域运算模 $p$，指数按底数的阶约化。} 若在一个阶为 $q$ 的子群中运算，即使元素用模 $p$ 的数表示，指数也应按 $q$ 处理。
+
+看 $\FF_7^\times$ 中的两行幂表。
+
+\begin{StudyTable}{lccccccc}
+  \textbf{指数 $i$} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} \\
+  \midrule
+  $3^i\bmod7$ & 1 & 3 & 2 & 6 & 4 & 5 & 1 \\
+  $2^i\bmod7$ & 1 & 2 & 4 & 1 & 2 & 4 & 1 \\
+\end{StudyTable}
+
+$3$ 的阶是 6，它生成整个乘法群。$2$ 的阶是 3，它只生成 $\{1,2,4\}$。后一个子群恰好是所有非零平方的集合。
+
+% ---------------------------------------------------------------------------
+\NotesSection{循环群与生成元}
+  {判定生成元，证明有限域乘法群的循环性。}{4}{5}
+\ReadingText
+
+在阶为 $N$ 的循环群 $G=\langle g\rangle$ 中，$(g^a)^t=1$ 等价于 $N\mid at$。写 $d=\gcd(a,N)$，约去 $d$ 后可知 $N/d$ 必须整除 $t$，因此
+\[
+  \operatorname{ord}(g^a)=\frac{N}{\gcd(a,N)},\qquad
+  g^a\in\operatorname{Gen}(G)\ \Longleftrightarrow\ \gcd(a,N)=1.
+\]
+
+所以生成元共有 $\varphi(N)$ 个，其中 $\varphi$ 是欧拉函数。若已知 $N$ 的素因数分解，要判定某个 $h\in G$ 是否为生成元，只需检查每个不同素因子 $\ell\mid N$ 是否都满足 $h^{N/\ell}\ne1$。若阶 $r$ 是 $N$ 的真因子，取任意 $\ell\mid N/r$ 就有 $r\mid N/\ell$，必被检测出来。
+
+同理可计算精确阶。从 $s=N$ 开始，对各素因子 $\ell$，只要 $\ell\mid s$ 且 $h^{s/\ell}=1$，就令 $s\leftarrow s/\ell$。每步都保持 $\operatorname{ord}(h)\mid s$，直到不能再除。若仍有多余因子，就还能约去其中某个素因子，矛盾。
+
+\textbf{补充证明 · 为什么 $\FF_p^\times$ 是循环群。} 令 $N=p-1$。对每个素数幂 $\ell^e\mid N$ 且 $\ell^{e+1}\nmid N$，多项式 $X^{N/\ell}-1$ 在域上至多有 $N/\ell$ 个根。因此存在 $a_\ell$ 使 $a_\ell^{N/\ell}\ne1$。令 $h_\ell=a_\ell^{N/\ell^e}$，则
+\[
+  h_\ell^{\ell^e}=1,\qquad h_\ell^{\ell^{e-1}}\ne1,
+\]
+
+故 $h_\ell$ 的阶恰为 $\ell^e$。这些元素可交换，阶两两互素，乘积的阶就是各阶之积 $N$。最后一步可对两个元素验证。若 $(uv)^t=1$，则 $u^t=v^{-t}$ 属于两个子群的交，交中元素的阶同时整除两个互素的阶，只能为 1。因此两个阶都整除 $t$。
+
+\Topic{算例 · 在模 7 的乘法群中求阶}
+
+\begin{StudyTable}{lllll}
+  候选元素 & 初始阶上界 & 尝试除以 2 & 尝试除以 3 & 最终阶 \\
+  \midrule
+  $h=2$ & $6$ & $2^3=1$，缩至 3 & $2^1\ne1$，保留 3 & $3$ \\
+  $h=3$ & $6$ & $3^3\ne1$，保留 6 & $3^2\ne1$，保留 6 & $6$ \\
+\end{StudyTable}
+
+% ---------------------------------------------------------------------------
+\NotesSection{二次剩余与模平方根}
+  {从指数奇偶性推导欧拉判别法与模素数开方。}{3}{4}
+\ReadingText[16.1]
+
+下设 $p$ 为奇素数。若 $x\in\FF_p^\times$ 且存在 $y$ 使 $y^2=x$，称 $x$ 为二次剩余（quadratic residue，QR）。若 $y^2=z^2$，则
+\[
+  (y-z)(y+z)=0\quad\Longrightarrow\quad y=z\ \text{或}\ y=-z.
+\]
+
+这一步用到了域中没有零因子。非零根 $y$ 和 $-y$ 不同，故非零平方各有两个根，非零二次剩余恰有 $(p-1)/2$ 个。\textbf{零只有一个根 0}。原文的「零个或两个根」及「一半」都应限定在 $\FF_p^\times$ 内。
+
+\Topic{欧拉判别法与指数奇偶性}
+
+取生成元 $g$，写 $x=g^r$。求 $y^2=x$ 等价于求指数 $t$ 使 $2t\equiv r\pmod{p-1}$。由于 $p-1$ 是偶数，此式有解当且仅当 $r$ 为偶数。另一方面，$g^{(p-1)/2}$ 的平方为 1，而它本身不能是 1，否则 $g$ 的阶小于 $p-1$。所以
+\[
+  x^{(p-1)/2}=\big(g^{(p-1)/2}\big)^r=(-1)^r.
+\]
+
+这就推出欧拉判别法（Euler’s criterion）。用勒让德符号（Legendre symbol）表示，
+\[
+  \left(\frac{x}{p}\right)=
+  \begin{cases}
+  0 & x=0,\\
+  1 & x\ne0\ \text{且为平方},\\
+  -1 & x\ \text{为非平方},
+  \end{cases}
+  \qquad
+  \left(\frac{x}{p}\right)\equiv x^{(p-1)/2}\pmod p.
+\]
+
+检验只需一次模幂，无需先求 $r$。例如模 7 时，$2^3\equiv1$ 而 $3^3\equiv-1$。这也说明，完整离散对数难求并不保证它的每一位都难求。若改用奇数阶子群，指数加上群阶就会翻转奇偶性，上述推理不能直接照搬。
+
+\Topic{模平方根的计算}
+
+若 $p\equiv3\pmod4$ 且已知 $x$ 是非零二次剩余，令 $a=x^{(p+1)/4}$，则
+\[
+  a^2=x^{(p+1)/2}=x\,x^{(p-1)/2}=x.
+\]
+
+例如模 7 求 $\sqrt2$，可取 $2^{(7+1)/4}=4$，另一个根为 $-4\equiv3$。若 $p\equiv1\pmod4$，上式指数不再是整数。此时可用 Tonelli–Shanks 算法，常见实现以随机采样寻找二次非剩余。已给出非剩余时可确定性地完成后续步骤。
+
+对 $ax^2+bx+c=0$，要求 $a\ne0$ 且 $p$ 为奇素数。乘 $4a$ 并配方，
+\[
+  (2ax+b)^2=b^2-4ac=\Delta,\qquad
+  x=(-b\pm\sqrt\Delta)(2a)^{-1}.
+\]
+
+因此 $\Delta=0$ 有一个重根，非零平方给出两个根，非平方无根。若采用本书只对非零元素定义 QR 的约定，判定条件必须保留 $\Delta=0$ 这一支。
+
+% ---------------------------------------------------------------------------
+\NotesSection{欧拉定理与中国剩余定理}
+  {计算单位群的阶，构造同余组的解并证明唯一性。}{3}{5}
+\ReadingText
+
+欧拉函数（Euler’s totient function）$\varphi(n)=|\ZZ_n^\times|$。在 $0,\ldots,n-1$ 中删去每个素因子 $p_i$ 的倍数，用容斥原理计数可得
+\[
+  n=\prod_{i=1}^s p_i^{e_i}
+  \quad\Longrightarrow\quad
+  \varphi(n)=n\prod_{i=1}^s\left(1-\frac1{p_i}\right).
+\]
+
+例如 $n=pq$，其中 $p,q$ 是不同素数。删去 $q$ 个 $p$ 的倍数与 $p$ 个 $q$ 的倍数，再补回被重复删去的 0，得 $\varphi(pq)=pq-p-q+1=(p-1)(q-1)$。
+
+对 $a\in\ZZ_n^\times$ 应用拉格朗日定理，得到\textbf{欧拉定理（Euler’s theorem）} $a^{\varphi(n)}\equiv1\pmod n$。它给出单位群中的指数周期。前面的欧拉判别法判定的是奇素数模下的二次剩余。两处的指数和适用条件不同。
+
+\Topic{中国剩余定理（CRT）}
+
+\NotesBox{定理 A.1（补全）。}{本版只列出定理名称。以下给出中国剩余定理（Chinese remainder theorem，CRT）的标准表述及构造证明。}
+
+若 $n_1,\ldots,n_s>1$ 两两互素，$N=\prod_i n_i$，则对任意余数 $a_i$，同余组 $x\equiv a_i\pmod{n_i}$ 在模 $N$ 下有唯一解。等价地，下面的映射是环同构，能保持加法和乘法。
+\[
+  \ZZ_N\longrightarrow\prod_{i=1}^s\ZZ_{n_i},
+  \qquad x\longmapsto(x\bmod n_1,\ldots,x\bmod n_s).
+\]
+
+\textbf{构造。} 令 $N_i=N/n_i$。由于 $\gcd(N_i,n_i)=1$，可计算 $u_i=N_i^{-1}\bmod n_i$。取 $e_i=N_i u_i$，它在第 $i$ 个分量为 1，在其他分量为 0。于是
+\[
+  x=\sum_{i=1}^s a_i e_i\bmod N.
+\]
+
+对任意 $n_j$ 约化时只剩 $a_j$，证明存在性。若 $x,x'$ 满足同一组条件，每个 $n_i$ 都整除 $x-x'$，由两两互素可知 $N\mid(x-x')$，证明唯一性。
+
+\NotesBox{重组的关键。}{从一组余数回到一个整数时，每个 $e_i$ 只保留第 $i$ 个分量。因此 $e_i^2=e_i$，且 $i\ne j$ 时 $e_ie_j=0$，这些等式都在模 $N$ 下成立。下一个算例将用两个这样的系数组合四组根。}
+
+% ---------------------------------------------------------------------------
+\NotesSection{模平方根与因数分解}
+  {从模 77 的四个平方根看开方与分解的双向归约。}{4}{4}
+\ReadingText
+
+取 $77=7\cdot11$。两个分量的选择系数为
+\[
+  e_7=11\cdot(11^{-1}\bmod7)=22,\qquad
+  e_{11}=7\cdot(7^{-1}\bmod11)=56.
+\]
+
+$22$ 在模 7、11 下分别为 $(1,0)$，$56$ 为 $(0,1)$。要解 $x^2\equiv4\pmod{77}$，两个域中各有 $\pm2$ 两个根，正负号可以独立选择。
+
+\begin{StudyTable}{cccl}
+  \textbf{模 7 的根 $a$} & \textbf{模 11 的根 $b$} & \textbf{$22a+56b\bmod77$} & \textbf{检验} \\
+  \midrule
+  $2$ & $2$ & $2$ & $2^2=4$ \\
+  $2$ & $-2$ & $9$ & $9^2=77+4$ \\
+  $-2$ & $2$ & $68$ & $68\equiv-9$ \\
+  $-2$ & $-2$ & $75$ & $75\equiv-2$ \\
+\end{StudyTable}
+
+在 $\ZZ_{77}$ 中，$(9-2)(9+2)=7\cdot11\equiv0$，但两个因子各自都非零。这给出了域上「平方相同则只差正负号」失效的具体原因。
+
+\textbf{补充推导 · 模平方根与分解。} 设 $n=pq$ 为两个不同奇素数之积。已知分解时可以分别开方再用 CRT 合并。反过来，假设某个算法能够对给定的单位平方返回任意一个平方根。
+
+\begin{enumerate}
+  \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+  \item 独立均匀选 $x\in\ZZ_n^\times$，把 $y=x^2\bmod n$ 交给算法，得到 $z$。
+  \item 条件于 $y$，原来的 $x$ 在四个根中均匀分布。算法只观察 $y$，给定它返回的根 $z$，仍有一半概率满足 $x\not\equiv\pm z\pmod n$。
+  \item 此时两个分量中一个同号、一个异号，故 $\gcd(x-z,n)$ 和 $\gcd(x+z,n)$ 分别给出两个非平凡因子。例中取 $x=9,z=2$ 即得到 7 和 11。
+\end{enumerate}
+
+若算法对均匀单位平方的成功率为 $\delta$，检查返回值后，单次得到非平凡因子的概率为 $\delta/2$。这个随机归约用的是\textbf{找到平方根}的能力，仅判定是否存在根不足以直接执行第 3 步。
+
+\begin{StudyFigure}{示意图}{两个平方根如何给出两个因子}
+  \node[panel,ink] (eq) at (0,0) {$9^2\equiv 2^2\pmod{77}$};
+  \node[panel,jade] (minus) at (5,-.9) {$9-2=7$};
+  \node[panel,amber] (plus) at (5,.9) {$9+2=11$};
+  \node[panel,jade] (p) at (10,-.9) {$\gcd(7,77)=7$};
+  \node[panel,amber] (q) at (10,.9) {$\gcd(11,77)=11$};
+  \draw[flow=NotesTeal] (eq.east) -- (minus.west);
+  \draw[flow=NotesAmber] (eq.east) -- (plus.west);
+  \draw[flow=NotesTeal] (minus) -- (p);
+  \draw[flow=NotesAmber] (plus) -- (q);
+\end{StudyFigure}
+
+% ---------------------------------------------------------------------------
+\NotesSection{合数模下的幂映射}
+  {给出幂映射可逆的条件，说明单位群未必循环。}{4}{5}
+\ReadingText
+
+\textbf{推广到多项式。} 对 $n=pq$ 和整数系数多项式 $f$，由于 CRT 保持加法和乘法，
+\[
+  f(x)\equiv0\pmod n
+  \iff
+  \begin{cases}
+  f(x\bmod p)\equiv0\pmod p,\\
+  f(x\bmod q)\equiv0\pmod q.
+  \end{cases}
+\]
+
+若两边的根数分别为 $r_p,r_q$，则模 $n$ 恰有 $r_pr_q$ 个根。可用有限域上的随机化多项式算法找根。已知分解时可以分别求解，再通过 CRT 组合。上例的四个根就是 $2\times2$ 种组合。
+
+\Topic{幂映射的可逆性}
+
+若 $\gcd(e,\varphi(n))=1$，可求得 $d=e^{-1}\bmod\varphi(n)$。对任意单位 $x$，写 $ed=1+t\varphi(n)$，则
+\[
+  (x^e)^d=x^{1+t\varphi(n)}=x(x^{\varphi(n)})^t=x.
+\]
+
+因此 $x\mapsto x^e$ 在单位群上是置换。知道分解便可求 $\varphi(n)$ 和 $d$。而对不同奇素数的乘积，$\varphi(n)$ 为偶数，$e=2$ 不满足互素条件，四个平方根与唯一逆映射并不矛盾。
+
+\textbf{算例。} 取 $n=77$，则 $\varphi(n)=60$。选择 $e=7$，有 $7\cdot43=5\cdot60+1$，故 $d=43$。从 $x=2$ 出发，先算 $2^7\equiv51\pmod{77}$，再算 $51^{43}\equiv2\pmod{77}$，恰好回到原值。
+
+\NotesBox{条件修正。}{当 $n=pq$ 为两个不同奇素数之积时，CRT 给出 $\ZZ_n^\times\cong\FF_p^\times\times\FF_q^\times$。任意元素的阶都整除}
+\[
+  \operatorname{lcm}(p-1,q-1)\le\frac{(p-1)(q-1)}2<\varphi(n).
+\]
+
+所以整个单位群没有生成元。原文末尾用「$\ZZ_n^\times$ 的生成元 $g$」描述离散对数等问题时，应先指定一个循环子群 $\langle g\rangle$，并把输入限制在这个子群内。
+
+% ---------------------------------------------------------------------------
+\NotesSection{模幂与计算难题}
+  {分析快速幂开销，说明如何用离散对数求解 CDH。}{3}{5}
+\ReadingText
+
+\textbf{计算量。} 以模数的比特长 $L=\ceil{\log_2 n}$ 计，普通多精度加法需要 $O(L)$ 比特操作，朴素乘法及约化需要 $O(L^2)$。扩展欧几里得算法可以直接求逆。计算 $g^r$ 时，无需做 $r$ 次乘法。
+
+对 $r\ge1$，从最高位的 1 初始化累积值为 $g$。每读一个比特 $b$，已读前缀的整数值从 $u$ 变为 $2u+b$，于是将 $g^u$ 平方并在 $b=1$ 时再乘 $g$。总计 $\floor{\log_2 r}$ 次平方和 $\operatorname{wt}(r)-1$ 次额外乘法，其中 $\operatorname{wt}$ 是二进制 1 的个数。例如 $13=(1101)_2$ 的指数依次为 $1\to3\to6\to13$。
+
+若底数固定，把指数按 $w$ 比特分块，写成 $r=\sum_j r_j2^{wj}$。预存每个位置所有 $g^{a2^{wj}}$（$0\le a<2^w$），即可由 $\prod_j g^{r_j2^{wj}}$ 求值。对 $t$ 比特指数，约用 $2^w\lceil t/w\rceil$ 个群元素的空间换取每次至多 $\lceil t/w\rceil$ 次在线乘法。
+
+\begin{StudyTable}{lll}
+  \textbf{问题} & \textbf{已知} & \textbf{目标} \\
+  \midrule
+  正向幂运算 & $g,a$ & $g^a$ \\
+  离散对数问题（DLP） & $g,g^a$ & $a\bmod\operatorname{ord}(g)$ \\
+  计算型 Diffie–Hellman 问题（CDH） & $g,g^a,g^b$ & $g^{ab}$ \\
+\end{StudyTable}
+
+DLP 若能高效求解，先求 $a$ 再计算 $(g^b)^a$ 即可解 CDH。因此 CDH 困难可推出 DLP 困难，反向不能仅靠这条归约得到。教材把这两类问题列为候选困难问题，实际陈述必须指定群族、阶和输入分布。不能从「模数是大素数」单独推导其困难性。
+
+\textbf{与零知识证明（ZKP）的联系 · 补充。} 若 $G=\langle g\rangle$ 的阶为素数 $q$，则 $g^{a+b}=g^ag^b$ 中的 $a+b$ 在 $\FF_q$ 中计算。另一方面，非零多项式 $f\in\FF_q[X]$ 的根数至多为次数 $d$，因为每个不同根都给出一个不同线性因子。故在固定 $f$ 之后均匀抽取 $r\in\FF_q$，有
+\[
+  \Pr[f(r)=0]\le\min\{1,d/q\}.
+\]
+
+这里「多项式先固定」和「系数来自域」都承担了证明责任。若能在看到 $r$ 后再选 $f$，取 $f(X)=X-r$ 就能总是通过。若把域换成合数模环，前面 $X^2-4\bmod77$ 的四个根已经给出反例。
+
+\end{document}

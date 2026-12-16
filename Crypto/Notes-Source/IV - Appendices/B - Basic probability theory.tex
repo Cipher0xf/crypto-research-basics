@@ -1,0 +1,478 @@
+% !TeX encoding = UTF-8
+% !TeX program = xelatex
+% 依赖 Basics/Templates 的 notes.cls（自动载入 math-macros.tex 和 crypto-macros.tex）。
+% 在本文件所在目录下创建临时目录 build，运行以下命令，完成后只需取出 PDF。
+% tectonic -Z search-path=../../../Templates -o build "B - Basic probability theory.tex"
+% \NotesSection 的四个参数分别是标题、简介、学习难度与重要度，目录由模板自动生成。
+\documentclass{notes}
+\NotesBook{Crypto}
+\NotesAppendix{B}{概率论基础}{Basic probability theory}
+
+% Windows 上带空格的 \jobname 可能含有双引号。只在计算辅助文件校验和时去掉引号。
+\ExplSyntaxOn
+\cs_if_exist:NT \RerunFileCheck
+  {
+    \tl_new:N \l_notes_filename_tl
+    \cs_new_eq:NN \NotesFileCheck \RerunFileCheck
+    \cs_set_protected:Npn \RerunFileCheck #1
+      {
+        \tl_set:Nx \l_notes_filename_tl { #1 }
+        \tl_remove_all:Nn \l_notes_filename_tl { " }
+        \exp_args:NV \NotesFileCheck \l_notes_filename_tl
+      }
+  }
+\ExplSyntaxOff
+
+% 默认字号 12 pt，可选参数控制基础行距（单位 pt）。图形均由 TikZ 绘制，无须额外的图片或脚本。
+\newcommand{\ReadingText}[1][17.4]{%
+  \par\linespread{1.13}\fontsize{12pt}{#1pt}\selectfont
+  \setlength{\parskip}{6pt plus 1pt}%
+  \setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{7pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{4pt}%
+  \setlength{\belowdisplayshortskip}{4pt}}
+\newcommand{\Topic}[1]{\par\addvspace{8pt}%
+  {\large\sffamily\bfseries\color{NotesTeal}#1\par}\nopagebreak}
+\newenvironment{StudyTable}[1]{%
+  \par\addvspace{5pt}\begingroup\centering\small\renewcommand{\arraystretch}{1.28}%
+  \setlength{\tabcolsep}{4pt}%
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule
+}{\bottomrule\end{tabular*}\par\endgroup\addvspace{5pt}}
+\newenvironment{StudyFigure}[2]{%
+  \par\addvspace{8pt}\begingroup\setlength{\parskip}{5pt}%
+  {\color{NotesLine}\hrule}\smallskip
+  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #1}\enspace #2\par}%
+  \centering\medskip
+  \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
+\definecolor{NotesAmber}{HTML}{A45421}
+\tikzset{
+  ink/.style={fill=NotesInk!9, text=NotesInk},
+  jade/.style={fill=NotesWash, text=NotesTeal},
+  amber/.style={fill=NotesAmber!10, text=NotesAmber},
+  panel/.style={align=center, rounded corners=2pt, inner sep=5pt},
+  actor/.style={panel, fill=#1, text=white, font=\sffamily\bfseries\small},
+  flow/.style={->, thick, #1},
+  guide/.style={dashed, NotesLine},
+  note/.style={font=\footnotesize, text=NotesMuted}
+}
+
+% 两个具有不同均值的分布。
+\AddToHookNext{shipout/foreground}{%
+  \put(441,-122){\begin{tikzpicture}[x=1cm,y=1cm]
+    \draw[NotesLine] (0,0)--(3.5,0);
+    \foreach \m/\s/\c in {1.13/.41/NotesInk,2.15/.46/NotesTeal}{
+      \foreach \x in {0,.12,...,3.48}
+        \draw[\c,thin] (\x,0)--(\x,{.67/\s*exp(-.5*((\x-\m)/\s)^2)});
+      \draw[\c,thick] plot[domain=0:3.48,samples=48] (\x,{.67/\s*exp(-.5*((\x-\m)/\s)^2)});
+      \fill[\c] (\m,{.67/\s}) circle (2pt);}
+  \end{tikzpicture}}}
+\begin{document}
+\NotesContents
+
+% ---------------------------------------------------------------------------
+\NotesSection{生日问题}
+  {从无碰撞概率和碰撞对数解释平方根量级。}{2}{5}
+\ReadingText
+
+\textbf{两个样本量问题。} 在 $n$ 个等可能结果中独立采样，约需多少次才有一半机会出现重复？如果每次只观察一个比特，两个来源输出 1 的概率只相差一点，又需要多少次才能可靠地区分它们？
+
+前一个问题积累的是样本对，$k$ 个样本提供 $\binom{k}{2}$ 次两两比较。后一个问题积累的是均值差，样本均值的标准差按样本量的平方根倒数缩小。这两种机制分别给出 $\sqrt n$ 和 $1/(p\varepsilon^2)$ 的尺度。
+
+\Topic{无碰撞概率}
+
+设 $|\mathcal M|=n$，$X_1,\ldots,X_k$ 独立同分布（independent and identically distributed，i.i.d.），本节先假设它们在 $\mathcal M$ 上均匀。碰撞（collision）事件为
+\[
+  C=\{\exists\,1\le i<j\le k,\ X_i=X_j\}.
+\]
+
+给定前 $i$ 次结果互不相同，第 $i+1$ 次仍有 $n-i$ 个安全选项。用条件概率的乘法公式，对 $1\le k\le n$ 有
+\[
+  \begin{aligned}
+  \Pr[\overline C]&=\prod_{i=0}^{k-1}\left(1-\frac in\right)=\frac{n!}{(n-k)!\,n^k},\\[3pt]
+  \Pr[C]&=1-\prod_{i=0}^{k-1}\left(1-\frac in\right).
+  \end{aligned}
+\]
+
+$k>n$ 时由抽屉原理必有碰撞。取 $n=365$，忽略闰日并假设生日均匀独立，22 人时的碰撞概率约为 $0.4757$，23 人时约为 $0.5073$。这里允许任意两人同一天生日。若要求至少一人与指定日期相同，概率改为 $1-(1-1/n)^k$，达到常数概率所需样本量为 $n$ 的量级。
+
+\Topic{碰撞对数与平方根量级}
+
+定义碰撞对数 $Z=\sum_{i<j}\indicate{X_i=X_j}$。任意一对相等的概率是 $1/n$，由期望线性性，
+\[
+  \mu:=\Expect{Z}=\binom{k}{2}\frac1n=\frac{k(k-1)}{2n}.
+\]
+
+这里不要求各对的碰撞事件相互独立。事实上，$X_1=X_2$ 与 $X_2=X_3$ 同时成立时，$X_1=X_3$ 必然成立。由 $C=\{Z\ge1\}$ 可得并集界（union bound）
+\[
+  \Pr[C]\le\sum_{i<j}\Pr[X_i=X_j]=\mu.
+\]
+
+$\mu$ 是期望的碰撞对数，可能大于 1。同一次采样中出现数对碰撞时，它们对 $Z$ 会贡献多次，对事件 $C$ 只贡献一次。因此需要进一步估计概率下界，才能说明 $k$ 接近 $\sqrt n$ 时确实容易碰撞。
+
+% ---------------------------------------------------------------------------
+\NotesSection{碰撞概率界}
+  {推导指数上下界，分析近似误差与适用范围。}{3}{5}
+\ReadingText
+
+\Topic{定理 B.1 的推导}
+
+\textbf{下界。} 因为 $1-x\le e^{-x}$，把无碰撞乘积逐项放大，
+\[
+  \Pr[\overline C]\le
+  \exp\left(-\sum_{i=0}^{k-1}\frac in\right)=e^{-\mu}.
+\]
+
+取补集时不等号反向，故 $\Pr[C]\ge1-e^{-\mu}$。若 $0\le\mu\le1$，利用 $e^{-\mu}\le1-\mu/2$。若 $\mu\ge1$，利用 $1-e^{-\mu}\ge1-e^{-1}>0.63$。这就得到教材中的统一下界
+\[
+  \boxed{\Pr[C]\ge 1-e^{-\mu}
+  \ge\min\left\{\frac{k(k-1)}{4n},\,0.63\right\}.}
+\]
+
+这里的 $0.63$ 只是方便使用的常数。当 $k>n$ 时碰撞概率为 1，下界仍成立。
+
+\textbf{上界。} 当 $k<n/2$ 时，所有 $2i/n$ 都在 $[0,1]$ 内。把 $e^{-x}\le1-x/2$ 用在 $x=2i/n$ 上，就有 $1-i/n\ge e^{-2i/n}$，因此
+\[
+  \Pr[\overline C]\ge e^{-2\mu},
+  \qquad \boxed{\Pr[C]\le 1-e^{-2\mu}}.
+\]
+
+这两个指数界来自同一个乘积。实际证明中要说明碰撞很少，通常直接用 $\Pr[C]\le\min\{1,\mu\}$ 即可。要说明碰撞已有显著概率，则用下界 $1-e^{-\mu}$。
+
+\Topic{近似式和它的误差}
+
+\textbf{补充推导。} 对数能把连乘化为求和。当 $k=o(n)$ 时，$\log(1-x)=-x+O(x^2)$ 在所需范围内可统一使用，以下 $\log$ 指自然对数。
+\[
+  \begin{aligned}
+  \log\Pr[\overline C]
+  &=-\sum_{i=0}^{k-1}\frac in
+    +O\left(\sum_{i=0}^{k-1}\frac{i^2}{n^2}\right)\\
+  &=-\mu+O(k^3/n^2).
+  \end{aligned}
+\]
+
+因此在 $k=o(n^{2/3})$ 时，无碰撞概率为 $e^{-\mu}(1+o(1))$。尤其若 $k/\sqrt n\to c$，则
+\[
+  \Pr[C]\longrightarrow 1-e^{-c^2/2}.
+\]
+
+当 $c=1$ 时，极限约为 $0.3935$。令 $1-e^{-c^2/2}=1/2$ 得 $c=\sqrt{2\ln2}\approx1.1774$。所以「平方根量级」和「正好达到一半」之间有一个常数因子。
+
+% ---------------------------------------------------------------------------
+\NotesSection{碰撞阈值}
+  {在百万种等可能结果中，定位碰撞概率过半的样本数。}{2}{3}
+\ReadingText
+
+\textbf{精确值与近似值。} 固定 $n=10^6$，精确列由有限乘积计算，近似列用 $1-e^{-\mu}$，保留六位小数。
+
+\begin{StudyFigure}{概率曲线}{独立均匀采样下至少一次碰撞的概率}
+  \foreach \y/\p in {0/100,1.25/75,2.5/50,3.75/25,5/0}{
+    \draw[NotesLine] (0,\y)--(13.6,\y);
+    \node[note,left] at (0,\y) {\p\%};}
+  \foreach \x/\k in {0/0,3.4/1000,6.8/2000,10.2/3000,13.6/4000}
+    \node[note,below] at (\x,5) {$\k$};
+  \node[note,right] at (14,5) {$k$};
+  % 横坐标为 0.0034 k，纵坐标为 5 乘无碰撞概率（由上至下）。
+  % 乘积按对数累加，每隔 100 次取样，另计首次超过 1/2 的点。
+  \draw[NotesTeal,very thick] plot[smooth] coordinates {
+    (0,5) (0.34,4.9753) (0.68,4.9015) (1.02,4.7807) (1.36,4.6165)
+    (1.7,4.4135) (2.04,4.1775) (2.38,3.9147) (2.72,3.6319) (3.06,3.336)
+    (3.4,3.0337) (3.74,2.7313) (4.0052,2.4991) (4.08,2.4345) (4.42,2.1484)
+    (4.76,1.877) (5.1,1.6236) (5.44,1.3903) (5.78,1.1788) (6.12,0.9894)
+    (6.46,0.8222) (6.8,0.6765) (7.14,0.551) (7.48,0.4443) (7.82,0.3547)
+    (8.16,0.2804) (8.5,0.2194) (8.84,0.17) (9.18,0.1304) (9.52,0.099)
+    (9.86,0.0744) (10.2,0.0554) (10.54,0.0408) (10.88,0.0298) (11.22,0.0215)
+    (11.56,0.0154) (11.9,0.0109) (12.24,0.0076) (12.58,0.0053) (12.92,0.0036)
+    (13.26,0.0025) (13.6,0.0017)
+  };
+  \draw[NotesAmber,dashed] (0,2.5)--(4.0052,2.5)--(4.0052,5);
+  \fill[NotesAmber] (4.0052,2.4991) circle (2.5pt);
+  \node[panel,amber,right] at (4.45,2.7) {1,178 次，约 $50\%$};
+\end{StudyFigure}
+
+\begin{StudyTable}{rrrr}
+  \textbf{样本数 $k$} & \textbf{$k/\sqrt n$} & \textbf{精确碰撞概率} & \textbf{指数近似} \\
+  \midrule
+  100 & 0.100 & 0.004938 & 0.004938 \\
+  500 & 0.500 & 0.117301 & 0.117282 \\
+  1,000 & 1.000 & 0.393267 & 0.393166 \\
+  1,177 & 1.177 & 0.499600 & 0.499464 \\
+  1,178 & 1.178 & 0.500189 & 0.500053 \\
+  2,000 & 2.000 & 0.864710 & 0.864529 \\
+  3,000 & 3.000 & 0.988924 & 0.988874 \\
+  4,000 & 4.000 & 0.999667 & 0.999664 \\
+\end{StudyTable}
+
+这里第一次超过 $1/2$ 发生在第 1,178 次。数值复算时可令 $s=\sum_{i=0}^{k-1}\operatorname{log1p}(-i/n)$，再算 $-\operatorname{expm1}(s)$。这能减少接近 1 的两个浮点数相减时的精度损失。
+
+\textbf{密码学含义。} 若对不同输入的输出可建模为独立均匀的 $h$ 比特串，代入 $n=2^h$，任意碰撞出现的典型尺度是 $2^{h/2}$。若目标是命中事先指定的某个输出，单次成功率为 $2^{-h}$，达到常数概率的尺度是 $2^h$。这两个估计依赖随机输出模型，仅凭输出长度无法断言具体函数满足该模型。
+
+% ---------------------------------------------------------------------------
+\NotesSection{非均匀分布的碰撞概率}
+  {用平滑法证明均匀分布使碰撞概率最小。}{4}{3}
+\ReadingText
+
+\Topic{两次采样的碰撞概率}
+
+设每次都独立地按同一分布 $\boldsymbol p=(p_1,\ldots,p_n)$ 抽样，$\sum_i p_i=1$。当 $k=2$ 时，
+\[
+  \Pr[X_1=X_2]=\sum_{i=1}^n p_i^2
+  =\frac1n+\sum_{i=1}^n\left(p_i-\frac1n\right)^2.
+\]
+
+偏离均匀分布的平方和恰好是碰撞概率的增量。对一般 $k$，期望碰撞对数变成 $\binom{k}{2}\sum_i p_i^2$。但期望增加本身不能证明「至少发生一次」的概率增加，还要分析无碰撞事件。
+
+\Topic{推论 B.2 的平滑证明}
+
+对 $2\le k\le n$，把互异的有序样本按其取值集合分组。每组有 $k!$ 种顺序，教材式 (B.1) 可写成
+\[
+  F(\boldsymbol p)=\Pr[\overline C]
+  =k!\sum_{1\le i_1<\cdots<i_k\le n}p_{i_1}\cdots p_{i_k}.
+\]
+
+取 $p_i<1/n<p_j$，其余概率保持不变。每个乘积至多含 $p_i,p_j$ 各一次。按二者均不出现、恰有一个出现、同时出现分组，得到
+\[
+  F=A+B(p_i+p_j)+Dp_ip_j,\qquad A,B,D\ge0.
+\]
+
+「恰有一个」能合并，是因为把集合中的 $i$ 换成 $j$ 就能一一配对，其余因子完全相同。令 $\delta=\min\{1/n-p_i,\ p_j-1/n\}$，把二者换成 $p_i+\delta,p_j-\delta$，则
+\[
+  F_{\text{新}}-F_{\text{旧}}
+  =D\delta(p_j-p_i-\delta)\ge0.
+\]
+
+每步至少让一个分量回到 $1/n$，有限步后到达均匀分布。因此均匀分布使无碰撞概率最大，也使碰撞概率最小，定理 B.1 的\textbf{下界}对任意 i.i.d. 分布仍成立。这里写「不减」更严谨，若其余非零分量不足，可能有 $D=0$。
+
+\NotesBox{假设不可互换。}{独立但不同分布的两个变量可以分别恒等于 0 和 1，从不碰撞。边缘都均匀但相互依赖时，取均匀比特 $X$，令 $Y=1-X$，也从不碰撞。仅凭独立或仅凭同分布都不能套用推论。}
+
+% ---------------------------------------------------------------------------
+\NotesSection{随机映射与首次重复}
+  {比较随机函数与随机置换的首次重复时间。}{3}{4}
+\ReadingText
+
+\textbf{补充推导。} 原书只列出问题。固定大小为 $n$ 的集合中的一个起点 $x_0$，随机选取一个映射后始终沿用它，令 $x_i=f(x_{i-1})$。定义首次重复时间
+\[
+  T=\min\{t\ge1:x_t\in\{x_0,\ldots,x_{t-1}\}\}.
+\]
+
+\begin{StudyFigure}{示意图}{首次重复与环长}
+  \foreach \j/\kind/\start/\c in {0/随机函数/2/NotesTeal,1/随机置换/0/NotesInk}{
+    \begin{scope}[yshift=-\j*2.65cm]
+      \node[anchor=east,text=\c,font=\sffamily\bfseries\small] at (-.8,0) {\kind};
+      \foreach \i in {0,...,4}{
+        \node[circle,draw=\c,text=\c,minimum size=8mm] (v\i) at (1.85*\i,0) {$x_{\i}$};}
+      \foreach \i/\k in {0/1,1/2,2/3,3/4}
+        \draw[flow=\c] (v\i)--(v\k);
+      \draw[flow=\c,rounded corners=4pt] (v4.south) -- (7.4,1.2)
+        -- (1.85*\start,1.2) -- (v\start.south);
+      \node[text=\c,fill=white] at ({.925*(4+\start)},1.2) {$x_5=x_{\start}$};
+    \end{scope}}
+  \node[panel,jade,right] at (8.3,0) {前缀长 2，环长 3};
+  \node[panel,ink,right] at (8.3,2.65) {环长 5};
+\end{StudyFigure}
+
+\begin{itemize}
+  \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+  \item \textbf{均匀随机函数。} 在首次重复前，每次查询的输入都没被查询过，所以其像仍独立均匀。第 $i$ 步需避开已经出现的 $i$ 个点。对 $0\le t<n$ 有 $\Pr[T>t]=\prod_{i=1}^{t}(1-i/n)$，与 $t+1$ 个独立样本无碰撞的概率相同。首次重复的典型尺度是 $\sqrt n$。
+  \item \textbf{均匀随机置换。} 第 $i$ 步之前已有 $i-1$ 个像被用过，故不能再命中 $x_1,\ldots,x_{i-1}$。唯一能闭合路径的旧点是 $x_0$，在尚可选的 $n-i+1$ 个像里占一个。因此
+\end{itemize}
+\[
+  \Pr[T>t]=\prod_{i=1}^t\left(1-\frac1{n-i+1}\right)=\frac{n-t}{n},
+  \qquad 0\le t\le n.
+\]
+
+于是置换的 $T$ 在 $\{1,\ldots,n\}$ 上均匀，$\Expect{T}=(n+1)/2$。对一般函数，若首次重复为 $x_T=x_j$，实际环长为 $T-j$，前面还有 $j$ 步不在环上。对置换恒有 $j=0$，首次重复时间才恰好等于环长。
+
+% ---------------------------------------------------------------------------
+\NotesSection{统计距离与区分优势}
+  {构造最优检验，推导总变差距离与猜中率的关系。}{3}{5}
+\ReadingText
+
+\textbf{补充定义。} 设 $P,Q$ 是同一有限集合 $\Omega$ 上的分布，区分器（distinguisher）$\AdvA$ 观察一个样本，输出 0 或 1。它的优势是
+\[
+  \Delta_{\AdvA}(P,Q)
+  =\left|\Pr_{x\leftarrow P}[\AdvA(x)=1]
+  -\Pr_{x\leftarrow Q}[\AdvA(x)=1]\right|.
+\]
+
+确定性区分器由接受集合 $S=\{x:\AdvA(x)=1\}$ 决定。记 $d(x)=P(x)-Q(x)$。因为 $\sum_xd(x)=0$，全部正项之和等于负项绝对值之和。取 $S_+=\{x:d(x)>0\}$ 能收集全部正项，所以
+\[
+  \begin{aligned}
+  \operatorname{TV}(P,Q)
+  &:=\max_{S\subseteq\Omega}|P(S)-Q(S)|\\
+  &=\sum_{x\in S_+}d(x)=\frac12\sum_{x\in\Omega}|P(x)-Q(x)|.
+  \end{aligned}
+\]
+
+这就是统计距离（statistical distance），也称总变差距离（total variation distance，TV）。若区分器使用随机性，用 $a(x)\in[0,1]$ 表示给定 $x$ 时输出 1 的概率。加权和 $\sum_x a(x)d(x)$ 的绝对值也不超过正项之和，所以随机性无法提高这里的最优值。
+
+\begin{StudyTable}{lll}
+  \textbf{比较对象} & \textbf{数学量} & \textbf{含义} \\
+  \midrule
+  给定检验 & $\Delta_{\AdvA}(P,Q)$ & 这一种算法实际做到的概率差 \\
+  不限计算的最优检验 & $\operatorname{TV}(P,Q)$ & 两种分布可被区分的最大概率差 \\
+  等先验的最优猜中率 & $(1+\operatorname{TV}(P,Q))/2$ & 由定理 2.10 换算 \\
+\end{StudyTable}
+
+举例，若 $P=(0.5,0.3,0.2)$，$Q=(0.2,0.4,0.4)$，最优检验只需判断是否出现第一种结果。概率差为 $0.3$，等先验猜中率为 $0.65$。找到一个优势大的高效检验，就能证明这两个分布容易区分。一个特定检验表现很差，并不能证明所有高效检验都很差。
+
+\begin{StudyFigure}{示意图}{三种结果下的概率质量}
+  \foreach \i/\p/\q in {1/0.5/0.2,2/0.3/0.4,3/0.2/0.4}{
+    \begin{scope}[yshift=-\i*1.4cm]
+      \node[anchor=east] at (-1,0) {结果 \i};
+      \node[NotesInk] at (-.5,-.27) {$P$};
+      \node[NotesTeal] at (-.5,.27) {$Q$};
+      \fill[NotesInk] (0,-.46) rectangle (21*\p,-.08);
+      \fill[NotesTeal] (0,.08) rectangle (21*\q,.46);
+      \node[right,NotesInk] at (21*\p,-.27) {$\p$};
+      \node[right,NotesTeal] at (21*\q,.27) {$\q$};
+    \end{scope}}
+\end{StudyFigure}
+
+% ---------------------------------------------------------------------------
+\NotesSection{有偏比特源的区分}
+  {用样本均值设定阈值，分析两类误判事件。}{3}{3}
+\ReadingText
+
+\Topic{样本均值与判决阈值}
+
+本节的 $n$ 改为比特样本数，与生日问题中的空间大小无关。观察 $T=(T_1,\ldots,T_n)$，已知它来自下列两个来源之一。给定来源后，各位独立。
+\[
+  X_i\sim\operatorname{Bernoulli}(p),\qquad
+  Y_i\sim\operatorname{Bernoulli}(q),\qquad
+  q=(1+2\varepsilon)p.
+\]
+
+假设 $p>0$、$0<\varepsilon<0.3$ 且 $q\le1$。样本均值 $S=\frac1n\sum_iT_i$ 在两种来源下的期望分别为 $p,q$。取中点 $\tau=(p+q)/2=p(1+\varepsilon)$，它距两个均值都是 $h=p\varepsilon$。按原书伪代码约定
+\[
+  \AdvA(T)=
+  \begin{cases}
+  1 & S\le\tau \quad (\text{判为 }X),\\
+  0 & S>\tau \quad (\text{判为 }Y).
+  \end{cases}
+\]
+
+\begin{StudyTable}{lccc}
+  \textbf{来源} & \textbf{均值} & \textbf{样本均值的方差} & \textbf{误判事件} \\
+  \midrule
+  $X$ & $p$ & $p(1-p)/n$ & $\alpha=\Pr_X[S>\tau]$ \\
+  $Y$ & $q$ & $q(1-q)/n$ & $\beta=\Pr_Y[S\le\tau]$ \\
+\end{StudyTable}
+
+由独立性，平均 $n$ 个同分布变量把方差降到单个变量方差的 $1/n$。在 $X$ 下，标准差至多 $\sqrt{p/n}$。要让它明显小于到阈值的距离 $p\varepsilon$，自然要使 $np\varepsilon^2$ 足够大。这解释了样本量为什么包含 $1/p$，也解释了偏差减半时这一充分样本量约增加到四倍。
+
+\begin{StudyFigure}{判决图}{256 位中出现 1 的次数（$p=1/4$，$q=3/8$）}
+  \draw[NotesLine] (0,4.6)--(13.44,4.6);
+  \foreach \h in {32,48,...,128}{
+    \draw[guide] ({.14*(\h-32)},1.04) -- ({.14*(\h-32)},4.6);
+    \node[note,below] at ({.14*(\h-32)},4.6) {$\h$};}
+  \node[note,right] at (13.85,4.6) {$H$};
+  \node[NotesInk] at (4.48,.15) {$X$ 均值 64};
+  \node[NotesTeal] at (8.96,.75) {$Y$ 均值 96};
+  % 二项分布质量函数，P(0)=(1-u)^256，P(j+1)=P(j)(256-j)u/((j+1)(1-u))。
+  % 每两点采样一次。坐标变换为 (0.14(j-32), 4.6-67 P(j))。
+  \draw[NotesInk,very thick] plot[smooth] coordinates {
+    (0,4.6) (0.28,4.5999) (0.56,4.5995) (0.84,4.5982) (1.12,4.594)
+    (1.4,4.582) (1.68,4.5519) (1.96,4.4845) (2.24,4.3504) (2.52,4.1127)
+    (2.8,3.7377) (3.08,3.2137) (3.36,2.5695) (3.64,1.8839) (3.92,1.2747)
+    (4.2,0.8662) (4.48,0.7474) (4.76,0.9408) (5.04,1.3954) (5.32,2.0083)
+    (5.6,2.6616) (5.88,3.2575) (6.16,3.7379) (6.44,4.0861) (6.72,4.3154)
+    (7,4.4534) (7.28,4.5296) (7.56,4.5685) (7.84,4.5869) (8.12,4.5949)
+    (8.4,4.5981) (8.68,4.5994) (8.96,4.5998) (9.24,4.5999) (9.52,4.6)
+    (9.8,4.6) (10.08,4.6) (10.36,4.6) (10.64,4.6) (10.92,4.6)
+    (11.2,4.6) (11.48,4.6) (11.76,4.6) (12.04,4.6) (12.32,4.6)
+    (12.6,4.6) (12.88,4.6) (13.16,4.6) (13.44,4.6)
+  };
+  \draw[NotesTeal,very thick] plot[smooth] coordinates {
+    (0,4.6) (0.28,4.6) (0.56,4.6) (0.84,4.6) (1.12,4.6)
+    (1.4,4.6) (1.68,4.6) (1.96,4.6) (2.24,4.6) (2.52,4.6)
+    (2.8,4.6) (3.08,4.6) (3.36,4.6) (3.64,4.6) (3.92,4.6)
+    (4.2,4.5999) (4.48,4.5996) (4.76,4.5986) (5.04,4.5961) (5.32,4.5897)
+    (5.6,4.5751) (5.88,4.5441) (6.16,4.4836) (6.44,4.3753) (6.72,4.1967)
+    (7,3.9267) (7.28,3.5534) (7.56,3.0841) (7.84,2.5521) (8.12,2.0177)
+    (8.4,1.5586) (8.68,1.2519) (8.96,1.153) (9.24,1.279) (9.52,1.6043)
+    (9.8,2.0688) (10.08,2.5956) (10.36,3.112) (10.64,3.564) (10.92,3.9232)
+    (11.2,4.1851) (11.48,4.3613) (11.76,4.471) (12.04,4.5345) (12.32,4.5688)
+    (12.6,4.586) (12.88,4.5941) (13.16,4.5977) (13.44,4.5991)
+  };
+  \draw[NotesAmber,dashed,thick] (6.79,0)--(6.79,4.6);
+  \node[NotesAmber,anchor=east] at (6.7,1.7) {$\le 80$};
+  \node[NotesAmber,anchor=west] at (6.88,1.7) {$\ge 81$};
+  \node[note] at (6.72,5.55)
+    {横轴为 1 的个数，纵向高度为该个数的概率。80 及以下判为 $X$，81 及以上判为 $Y$。};
+\end{StudyFigure}
+
+% ---------------------------------------------------------------------------
+\NotesSection{区分器的样本量界}
+  {用单侧切比雪夫不等式重证定理 B.3。}{4}{3}
+\ReadingText
+
+\NotesBox{原文勘误。}{伪代码规定输出 1 代表判为 $X$，原证明却把 $X$ 下的右尾写成输出 1，把 $Y$ 下的左尾写成输出 0。等号也应按伪代码归入 $S\le\tau$。此外 $p=0$ 时两种来源都恒为 0，样本量公式无定义。原文的 $e^{-2}\le0.135$ 也有舍入误差，实际 $e^{-2}\approx0.135335$。}
+
+在上述有效参数范围内，教材结论成立。下文用\textbf{单侧切比雪夫不等式（Cantelli’s inequality）} 重新证明，无需沿用原文的指数尾界常数。
+
+\textbf{先推导所需的尾界。} 若 $U$ 满足 $\Expect{U}=0$，$\Var(U)=\sigma^2$，对 $h>0$ 和任意 $a\ge0$，当 $U\ge h$ 时必有 $(U+a)^2\ge(h+a)^2$。由马尔可夫不等式，
+\[
+  \Pr[U\ge h]\le\frac{\Expect{(U+a)^2}}{(h+a)^2}
+  =\frac{\sigma^2+a^2}{(h+a)^2}.
+\]
+
+取 $a=\sigma^2/h$ 即得 $\Pr[U\ge h]\le\sigma^2/(\sigma^2+h^2)$。对 $-U$ 应用同一结论就得到左尾上界。
+
+\textbf{分别控制两类错误。} 取教材的样本量 $n=4\lceil1/(p\varepsilon^2)\rceil$，于是 $np\varepsilon^2\ge4$。在 $X$ 下取 $U=S-p$，在 $Y$ 下取 $U=q-S$。两边的偏移量均为 $h=p\varepsilon$，代入各自的方差上界得
+\[
+  \begin{aligned}
+  \alpha
+  &\le\frac{p/n}{p/n+p^2\varepsilon^2}
+  =\frac{1}{1+np\varepsilon^2}\le\frac15,\\
+  \beta
+  &\le\frac{q/n}{q/n+p^2\varepsilon^2}
+  =\frac{1+2\varepsilon}{1+2\varepsilon+np\varepsilon^2}
+  \le\frac{1.6}{1.6+4}=\frac27.
+  \end{aligned}
+\]
+
+\textbf{换回输出 1 的概率。} 在 $X$ 下，输出 1 是正确事件，概率为 $1-\alpha$。在 $Y$ 下，输出 1 是误判事件，概率为 $\beta$。所以
+\[
+  \boxed{\Delta_{\AdvA}
+  =|(1-\alpha)-\beta|
+  \ge1-\tfrac15-\tfrac27
+  =\tfrac{18}{35}>\tfrac12.}
+\]
+
+这证明的是一个\textbf{充分样本量}。它保证这个具体区分器有常数优势，并未证明所有区分器都至少需要这么多样本。若两来源先验各半，该区分器的猜中率是 $1-(\alpha+\beta)/2>3/4$。
+
+% ---------------------------------------------------------------------------
+\NotesSection{二项分布与误判率}
+  {精确计算误判率，用坏事件概率控制区分优势。}{3}{4}
+\ReadingText
+
+取 $p=1/4$、$\varepsilon=1/4$，则 $q=3/8$、$n=256$。令 $H=\sum_iT_i$，由 $n\tau=80$ 可知观察到至多 80 个 1 时判为 $X$，从 81 个起判为 $Y$。两种来源下 $H$ 的均值分别为 64 和 96。
+
+当单个比特为 1 的概率是 $u$ 时，输出 1 的精确概率由二项分布给出
+\[
+  F(u)=\sum_{j=0}^{80}\binom{256}{j}u^j(1-u)^{256-j}.
+\]
+
+代入得 $F(1/4)\approx0.990165$，$F(3/8)\approx0.021699$，因此 $\Delta_{\AdvA}\approx0.968466$。这比证明中的统一下界大得多。下界对整个参数范围有效，精确求和只刻画这一组参数。
+
+\Topic{从判决阈值到猜中率}
+
+\begin{StudyTable}{ll}
+  统计量 & 概率 \\
+  \midrule
+  $X$ 被判成 $Y$ & $1-F(1/4)\approx0.009835$ \\
+  $Y$ 被判成 $X$ & $F(3/8)\approx0.021699$ \\
+  等先验下猜中来源 & $(1+\Delta_{\AdvA})/2\approx0.984233$ \\
+\end{StudyTable}
+
+\NotesBox{从坏事件到区分优势。}{生日问题在估计某个坏事件出现的概率，区分实验在估计同一个事件在两个世界中的概率差。若能把两个实验放到同一概率空间中，并证明除坏事件 $F$ 外两者的输出比特 $B_0,B_1$ 总相同，就有}
+\[
+  |\Pr[B_0=1]-\Pr[B_1=1]|
+  =|\Expect{B_0-B_1}|
+  \le\Pr[B_0\ne B_1]\le\Pr[F].
+\]
+
+当这个坏事件恰是独立均匀抽样的第一次碰撞时，就可以把前面的生日上界代入。使用这一步之前，必须证明两个联合构造的边缘分布各自正确，并验证「未碰撞则输出相同」这一条件。
+
+\end{document}

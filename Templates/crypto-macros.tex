@@ -1,0 +1,50 @@
+% 密码学记号仅定义排版，不预设安全游戏、优势的归一化方式或安全参数。
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\sample}{\mathrel{\overset{\$}{\leftarrow}}}
+\newcommand{\cind}{\mathrel{\overset{c}{\approx}}}
+\newcommand{\sind}{\mathrel{\overset{s}{\approx}}}
+\newcommand{\Adv}{\mathsf{Adv}}
+\newcommand{\CryptoGame}{\mathsf{Game}}
+\newcommand{\AdvA}{\mathcal{A}}
+\newcommand{\Challenger}{\mathcal{C}}
+\newcommand{\Prover}{\mathcal{P}}
+\newcommand{\Verifier}{\mathcal{V}}
+\newcommand{\Simulator}{\mathcal{S}}
+\newcommand{\Extractor}{\mathcal{E}}
+\newcommand{\PPT}{\mathsf{PPT}}
+\newcommand{\KeyGen}{\mathsf{KeyGen}}
+\newcommand{\Enc}{\mathsf{Enc}}
+\newcommand{\Dec}{\mathsf{Dec}}
+\newcommand{\Commit}{\mathsf{Com}}
+\DeclareMathOperator{\negl}{negl}
+\DeclareMathOperator{\poly}{poly}
+
+% 双方交互图。左右两栏分别使用 \LeftStep 和 \RightStep 写本地运算，
+% \SendRight、\SendLeft 的参数是带有数学模式标记的消息或说明。
+% 例如 \begin{interaction}{证明者 \(\Prover\)}{验证者 \(\Verifier\)}
+%        \SendRight{\(a\)} \SendLeft{\(e\)} \SendRight{\(z\)}
+%      \end{interaction}
+\newenvironment{interaction}[2]{%
+  \par\medskip\noindent
+  \begin{minipage}{\linewidth}
+    \small\centering
+    \begin{tabular}{@{}p{.30\linewidth}@{}c@{}p{.30\linewidth}@{}}
+      \toprule
+      \centering\color{NotesTeal}\sffamily\bfseries #1 &
+      & \centering\color{NotesTeal}\sffamily\bfseries #2\tabularnewline
+      \midrule
+}{%
+      \bottomrule
+    \end{tabular}
+  \end{minipage}\par\medskip
+}
+\newcommand{\LeftStep}[1]{\centering #1 &&\tabularnewline[2pt]}
+\newcommand{\RightStep}[1]{&&\centering #1\tabularnewline[2pt]}
+\newcommand{\NotesMessage}[2]{%
+  &\begin{tikzpicture}[baseline=(msg.base)]
+    \node[align=center,text width=.39\linewidth,inner xsep=0pt,inner ysep=1pt] (msg) {#2};
+    \draw[#1,NotesTeal,thick] ([yshift=-2pt]msg.south west)
+      -- ([yshift=-2pt]msg.south east);
+  \end{tikzpicture}&\tabularnewline[4pt]}
+\newcommand{\SendRight}[1]{\NotesMessage{->}{#1}}
+\newcommand{\SendLeft}[1]{\NotesMessage{<-}{#1}}
