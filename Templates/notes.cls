@@ -25,9 +25,24 @@
 \RequirePackage{amsmath,amssymb,amsthm,booktabs,tikz,lastpage}
 \RequirePackage[unicode,hidelinks,bookmarksnumbered=false]{hyperref}
 
+% Windows 上带空格的 \jobname 可能含有双引号。只在计算辅助文件校验和时去掉引号。
+\ExplSyntaxOn
+\cs_if_exist:NT \RerunFileCheck
+  {
+    \tl_new:N \l_notes_auxfile_tl
+    \cs_new_eq:NN \notes_auxfile_check: \RerunFileCheck
+    \cs_set_protected:Npn \RerunFileCheck #1
+      {
+        \tl_set:Nx \l_notes_auxfile_tl { #1 }
+        \tl_remove_all:Nn \l_notes_auxfile_tl { " }
+        \exp_args:NV \notes_auxfile_check: \l_notes_auxfile_tl
+      }
+  }
+\ExplSyntaxOff
+
 % 与 Crypto 样例一致的字体。Windows 上直接调用系统字库，其他环境回退到 Fandol。
 \IfFontExistsTF{Microsoft YaHei}{%
-  \setmainfont[ItalicFeatures={Ligatures=NoCommon}]{Cambria}
+  \setmainfont[Ligatures=NoCommon]{Cambria}
   \newfontfamily\notes@ui[BoldFont={Microsoft YaHei Bold}]{Microsoft YaHei}
   \setsansfont{Arial}
   \setCJKsansfont[BoldFont={Microsoft YaHei Bold}]{Microsoft YaHei}
@@ -189,20 +204,13 @@
 \newcommand{\NotesReading}[1][20]{%
   \par\color{NotesBody}\linespread{1}\fontsize{12bp}{#1bp}\selectfont
   \setlength{\parskip}{6bp plus 1pt}%
+  \setlength{\topsep}{4bp}\setlength{\partopsep}{0pt}%
   \setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}%
   \setlength{\belowdisplayskip}{7pt plus 1pt minus 1pt}%
   \setlength{\abovedisplayshortskip}{4pt}%
   \setlength{\belowdisplayshortskip}{4pt}}
-% 旧源稿的 \ReadingText 使用基础行距（pt），并在内部叠加 1.13 倍行距。
-% 兼容旧稿的可选参数，适当压缩段间距和行距，避免末段独占一页。
-\AtBeginDocument{%
-  \ifdefined\ReadingText
-    \NewCommandCopy{\notes@legacyReading}{\ReadingText}
-    \renewcommand{\ReadingText}[1][17.4]{%
-      \notes@legacyReading[#1]%
-      \setlength{\parskip}{4pt plus 1pt minus 1pt}%
-      \linespread{1.06}\selectfont}%
-  \fi}
+\renewcommand{\labelitemi}{\textcolor{NotesTeal}{\textbullet}}
+\renewcommand{\labelenumi}{\textcolor{NotesTeal}{\sffamily\bfseries\arabic{enumi}.}}
 \newcommand{\NotesTopic}[1]{\par\addvspace{8bp}%
   {\sffamily\bfseries\fontsize{14bp}{20bp}\selectfont\color{NotesTeal}#1\par}\nopagebreak}
 \newcommand{\NotesBox}[2]{%
@@ -213,6 +221,17 @@
     \textsf{\bfseries\color{NotesTeal}#1}\enspace #2}}}%
   \par\endgroup\smallskip}
 
+% 图题和分隔线统一排版。默认从上往下绘制，几何图可用 [1cm] 改为向上。
+\newenvironment{NotesFigure}[3][-1cm]{%
+  \par\addvspace{7pt}\begingroup\setlength{\parskip}{4pt}%
+  {\color{NotesLine}\hrule}\smallskip
+  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #2}\enspace #3\par}%
+  \centering\medskip
+  \begin{tikzpicture}[x=1cm,y=#1,font=\small,>=stealth]
+}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
+\definecolor{NotesAmber}{HTML}{A45421}
+
+% 表格末行由环境统一收尾，不加 \\ 或 \NotesRowRule。
 % 表头浅底、隔行底纹。整行绘制底色，避免宽表格列间的白缝。
 \newcommand{\notes@band}[1]{%
   \color{#1}\hrule height\dimexpr\ht\@arstrutbox+\dp\@arstrutbox\relax
@@ -225,7 +244,8 @@
   \renewcommand{\arraystretch}{1.52}\setlength{\tabcolsep}{4bp}%
   \begin{tabular*}{\linewidth}{@{\hspace{6bp}\extracolsep{\fill}}#1@{\hspace{6bp}}}%
   \noalign{\color{NotesInk!40!white}\hrule height .85bp\notes@band{NotesTableHead}}%
-  #2\end{tabular*}\par\endgroup\addvspace{5bp}}{}
+  #2\end{tabular*}\par
+  {\color{NotesLine}\hrule height .55bp}\endgroup\addvspace{5bp}}{}
 
 % 评分图标按样例的 24 单位矢量路径绘制。点亮的火焰带内焰，空位只有浅底和描边。
 \def\notes@fire{(10.1,1) .. controls (13,6.8) and (4,9) .. (4,15)

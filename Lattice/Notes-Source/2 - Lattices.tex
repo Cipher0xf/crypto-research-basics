@@ -10,29 +10,6 @@
 \NotesBook{Lattice}
 \NotesChapter{2}{格}{Lattices}
 
-% 与 Crypto 样例相同，处理 Windows 下含有双引号的辅助文件名。
-\ExplSyntaxOn
-\cs_if_exist:NT \RerunFileCheck
-  {
-    \tl_new:N \l_notes_filename_tl
-    \cs_new_eq:NN \NotesFileCheck \RerunFileCheck
-    \cs_set_protected:Npn \RerunFileCheck #1
-      {
-        \tl_set:Nx \l_notes_filename_tl { #1 }
-        \tl_remove_all:Nn \l_notes_filename_tl { " }
-        \exp_args:NV \NotesFileCheck \l_notes_filename_tl
-      }
-  }
-\ExplSyntaxOff
-
-\newenvironment{StudyFigure}[2]{%
-  \par\addvspace{8pt}\begingroup\setlength{\parskip}{5pt}%
-  {\color{NotesLine}\hrule}\smallskip
-  {\small\sffamily\bfseries\colorbox{NotesTeal}{\color{white}\strut #1}\enspace #2\par}%
-  \centering\medskip
-  \begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=stealth]
-}{\end{tikzpicture}\par\medskip{\color{NotesLine}\hrule}\endgroup}
-\definecolor{NotesAmber}{HTML}{A45421}
 \tikzset{
   basis/.style={->,very thick,NotesTeal,shorten >=1pt},
   axis/.style={thin,NotesLine},
@@ -68,8 +45,7 @@
 \NotesSection{格与整数坐标}
   {从整数线性组合说明秩、离散性与格点判定。}{2}{5}
 \NotesReading
-
-在平面上每次可以水平走两格，或竖直走一格，方向可正可反。从原点出发，能否到达 $(1,0)$？两个步向量张成整个实平面，但每条路径的横坐标都是偶数。步数须为整数。
+从原点出发，每次水平移动两格或竖直移动一格，方向可正可反。能否到达 $(1,0)$？两个步向量张成整个实平面，但步数必须是整数，所以横坐标始终为偶数。
 
 \NotesTopic{基矩阵的列与坐标}
 
@@ -86,32 +62,30 @@
 
 \SourceResult{定义 2.2}{等价地，格是 $\RR^n$ 的离散加法子群。加减法封闭来自 $Bz-Bz'=B(z-z')$。离散性要求存在同一个 $\varepsilon>0$，使任意两个不同格点的距离都至少为 $\varepsilon$。}
 
-\textbf{补充推导。} 单位球面紧，连续函数 $u\mapsto\norm{Bu}$ 在其上取得最小值 $\sigma$。由 $B$ 列满秩，$\sigma>0$。对不同的 $z,z'\in\ZZ^m$，令 $u=(z-z')/\norm{z-z'}$，则
+\textbf{补充推导。} 在 $\RR^m$ 的紧致单位球面上，连续函数 $u\mapsto\norm{Bu}$ 取得最小值 $\sigma$。由 $B$ 列满秩，$\sigma>0$。对不同的 $z,z'\in\ZZ^m$，令 $u=(z-z')/\norm{z-z'}$，则
 \[
  \norm{Bz-Bz'}=\norm{Bu}\,\norm{z-z'}\ge \sigma,
 \]
-最后一步用了非零整数向量长度至少为 $1$。同理，若 $\norm{Bz}\le r$，则 $\norm{z}\le r/\sigma$，故有界球内只有有限多个格点。后面取最短向量时要用到这一点。
+这里用到非零整数向量的长度至少为 $1$。同理，$\norm{Bz}\le r$ 蕴含 $\norm z\le r/\sigma$，故有界球内只有有限多个格点。这保证了最短向量的存在性。
 
-\textbf{逆向思路。} 从离散子群中取含 $m$ 列的极大线性无关组 $C$。把任一群元素的实坐标逐项减去整数部分，余点仍在群中且落在有界区域，故只有有限种。设原群为 $G$，有限商群 $G/C\ZZ^m$ 的阶为 $h$，则 $hG\subseteq C\ZZ^m$，故 $G$ 包含于 $\tfrac1h C\ZZ^m$。由自由阿贝尔群的子群定理，它有一组秩为 $m$ 的整数基，且这组基张成原实子空间。
+\textbf{逆向思路。} 从非零离散子群 $G$ 取极大实线性无关组 $C$，共 $m$ 列。将 $g=Cu\in G$ 化为 $g-C\floor u\in G\cap C[0,1)^m$。此集有界且点间距有正下界，故有限。于是商群 $G/C\ZZ^m$ 的阶 $h$ 有限，$hG\subseteq C\ZZ^m$。由 $C\ZZ^m\subseteq G\subseteq\tfrac1h C\ZZ^m$ 及自由阿贝尔群的子群定理，$G$ 有一组含 $m$ 个向量的 $\ZZ$-基。它们张成 $m$ 维实空间，故实线性无关。
 
-\NotesBox{范数约定。}{默认 $\norm{x}=\norm{x}_2=(\sum_i x_i^2)^{1/2}$ 为欧氏范数。无穷范数为 $\norm{x}_\infty=\max_i|x_i|$。最大项的平方不超过平方和，而每项都不超过最大项的平方，故对 $x\in\RR^n$ 有 $\norm{x}_\infty\le\norm{x}_2\le\sqrt n\,\norm{x}_\infty$。}
+\NotesBox{范数约定。}{默认 $\norm{x}=\norm{x}_2=(\sum_i x_i^2)^{1/2}$ 为欧氏范数。无穷范数为 $\norm{x}_\infty=\max_i|x_i|$。由 $\max_i x_i^2\le\sum_i x_i^2\le n\max_i x_i^2$，对 $x\in\RR^n$ 有 $\norm{x}_\infty\le\norm{x}_2\le\sqrt n\,\norm{x}_\infty$。}
 
 % ---------------------------------------------------------------------------
 \NotesSection{基本平行多面体}
   {用半开基本域分割空间，比较同一格的不同基。}{2}{4}
 \NotesReading
-
-以下默认 $L$ 为满秩整格。给定一组基 $B$，若允许每个方向走不足一步，能到达的区域就是\textbf{基本平行多面体}（fundamental parallelepiped，定义 2.6）
+以下默认 $L$ 为满秩整格。取基 $B$，把各基向量的实系数限制在 $[0,1)$ 内，所得到的区域称为\textbf{基本平行多面体}（fundamental parallelepiped，定义 2.6）
 \[
    P(B)=B[0,1)^n
    =\left\{\sum_{i=1}^n a_i b_i\ \middle|\ 0\le a_i<1\right\}.
 \]
-二维情形下，它是一个平行四边形。教材例 2.5、2.7、2.8 依次选用
+二维时它是半开平行四边形。记 $L_i=\Lattice{B_i}$，教材例 2.5、2.7、2.8 依次选用
 \[
  B_1=I_2,\qquad B_2=\mat{2}{0}{0}{1},\qquad B_3=\mat{-2}{4}{-2}{3}.
 \]
-
-\begin{StudyFigure}{图 1}{同一比例下的三个基本域。箭头表示基向量，虚线边不计入基本域。}
+\begin{NotesFigure}[1cm]{图 1}{同一比例下的三个基本域。箭头表示基向量，虚线边及其端点不计入基本域。}
   \foreach \k/\dx/\stepx/\ax/\ay/\bx/\by in
     {1/0/1/1/0/0/1,2/5.45/2/2/0/0/1,3/10.9/2/-2/-2/4/3}{
     \begin{scope}[xshift=\dx cm,x=.595cm,y=.595cm]
@@ -130,38 +104,37 @@
       \node[caption] at (.5,-3.06)
         {$B_{\k}$\quad 面积 $\stepx$};
     \end{scope}}
-\end{StudyFigure}
+\end{NotesFigure}
 
-$B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇数列。$B_3$ 的两列很长且几乎反向，却仍能走到 $(0,1)$，因为 $-2(-2,-2)-(4,3)=(0,1)$。下一页将验证 $B_2,B_3$ 生成完全相同的点集。
+$L_1=\ZZ^2$。从中去掉横坐标为奇数的列，就得到 $L_2=2\ZZ\times\ZZ$。$B_3$ 的两列较长且几乎反向，整数线性组合却可以很短，例如 $-2(-2,-2)-(4,3)=(0,1)$。下一节将验证 $L_2=L_3$。
 
 \NotesTopic{任意点的唯一分解}
 
-对任意 $t\in\RR^n$，先算实坐标 $u=B^{-1}t$，再逐分量取下整。令 $z=\floor{u}$、$a=u-z$，则
+对任意 $t\in\RR^n$，先算实坐标 $u=B^{-1}t$，再逐分量向下取整。令 $z=\floor{u}$、$a=u-z$，则
 \[
   t=\underbrace{Bz}_{\in L}+\underbrace{Ba}_{\in P(B)},\qquad
   \RR^n=\bigsqcup_{v\in L}\bigl(v+P(B)\bigr).
 \]
 若还可写成 $t=Bz'+Ba'$，则 $z-z'=a'-a\in\ZZ^n\cap(-1,1)^n=\{0\}$。这说明半开区间使每个边界点只归一个平移区域。若两端都闭，点 $b_1$ 就会同时属于 $P(B)$ 和 $b_1+P(B)$。
 
-换一个角度，若 $t-t'\in L$，则 $B^{-1}t-B^{-1}t'\in\ZZ^n$，两点的坐标具有相同的小数部分。因此 $P(B)$ 恰好为每个陪集 $t+L$ 选出一个代表元。
+两点之差 $t-t'$ 属于 $L$ 当且仅当 $B^{-1}t-B^{-1}t'\in\ZZ^n$，即它们的基坐标有相同的小数部分。因此 $P(B)$ 恰好为每个陪集 $t+L$ 选出一个代表元。
 
-\NotesBox{分区与距离。}{取 $t=(9/5,2/5)$，则 $B_2^{-1}t=(9/10,2/5)$，下整得到原点。但 $t$ 离 $(2,0)$ 更近。分解给出的是所在区域的起点，求最近格点还要比较欧氏距离。}
+\NotesBox{分区与距离。}{取 $t=(9/5,2/5)$，则 $B_2^{-1}t=(9/10,2/5)$。向下取整得到原点，但 $t$ 离 $(2,0)$ 更近。分解只确定 $t$ 所属的平移区域，求最近格点还要比较欧氏距离。}
 
 % ---------------------------------------------------------------------------
 \NotesSection{子格与幺模变换}
   {证明换基判据，辨别整数可逆与实数可逆。}{3}{5}
 \NotesReading
-
-怎样判断两个基矩阵 $B,B'$ 描述的点集是否相同？只检查列向量的实线性无关性，至多能说明它们都张成 $\RR^n$。关键在于从一组坐标换到另一组坐标后，整数性能否保留。
+怎样判断两个基矩阵 $B,B'$ 描述的点集是否相同？两组基都张成 $\RR^n$，还要检查从一组坐标换到另一组坐标时，两个方向是否都保持坐标的整数性。
 
 \NotesTopic{从单向包含到双向包含}
 
 若 $L'=\Lattice{B'}\subseteq L=\Lattice{B}$，称 $L'$ 是 $L$ 的子格（sublattice，定义 2.4）。只需逐列检查 $b'_j\in L$。把各列的整数坐标拼成 $U$，便得到
 \[
   L'\subseteq L\quad\Longleftrightarrow\quad
-  B'=BU,\quad U=B^{-1}B'\in\ZZ^{n\times n}.
+  U=B^{-1}B'\in\ZZ^{n\times n}.
 \]
-反向成立是因为对任意 $z\in\ZZ^n$，都有 $B'z=B(Uz)$ 且 $Uz\in\ZZ^n$。例如 $B=I_2$、$B'=B_2$ 时满足包含关系，但 $B_2^{-1}(1,0)^{\mathsf T}$ 的首坐标是 $1/2$，故 $L_2\subsetneq\ZZ^2$。
+反向成立是因为 $B'=BU$，对任意 $z\in\ZZ^n$ 都有 $B'z=B(Uz)$ 且 $Uz\in\ZZ^n$。例如 $B=I_2$、$B'=B_2$ 时满足包含关系，但 $B_2^{-1}(1,0)^{\mathsf T}$ 的首坐标是 $1/2$，故 $L_2\subsetneq\ZZ^2$。
 
 \SourceResult{定理 2.9}{称行列式为 $\pm1$ 的整数方阵为幺模矩阵（unimodular matrix）。这些矩阵组成群 $\GL_n(\ZZ)$。换基判据为}
 \[
@@ -176,7 +149,7 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
    U^{-1}=\frac{\adj(U)}{\det U}\in\ZZ^{n\times n},
    \qquad B=B'U^{-1},
 \]
-得到反向包含。由此可见，交换两列、将一列取负、给一列加上另一列的整数倍，都能在整数上撤销，所以都保持格不变。
+得到反向包含。交换两列、将一列取负、向一列加上另一列的整数倍，都有整数逆操作。前两种使行列式变号，第三种保持行列式不变，三者都保持格不变。
 
 \NotesTopic{同一个点的两组坐标}
 
@@ -193,8 +166,7 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
 \NotesSection{格体积与子格指数}
   {由行列式计算点密度，用陪集个数求体积比。}{3}{5}
 \NotesReading
-
-图 1 中矩形与细长平行四边形的形状相差很大，面积却都是 $2$。原因是两种基本域分别平铺平面，每块都恰含一个格点，且两种铺法覆盖的格点集相同。要比较两个格有多稀疏，可以比较每个格点平均占据的体积。
+图 1 中，$B_2$ 的矩形基本域与 $B_3$ 的细长平行四边形面积都是 $2$。两组基生成同一个格，换基只改变基本域的形状，不改变每个格点平均占据的体积。
 
 \SourceResult{定义 2.11}{满秩格的体积（volume，也称余体积）为 $\vol(L)=\vol(P(B))=|\det B|$。这是因为 $B$ 把单位立方体变成 $P(B)$，线性变换对体积的缩放因子为 $|\det B|$。}
 
@@ -202,18 +174,18 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
 \[
   |\det B'|=|\det B|\cdot|\det U|=|\det B|.
 \]
-所以体积是格的不变量。将很大的立方体用基本域平铺，边界处不完整的基本域所占比例趋于零，单位体积内的平均格点数趋于 $1/\vol(L)$。
+所以体积是格的不变量。每个基本域的格平移恰含一个格点。用边长 $R$ 的立方体截取这组平铺时，边界处截断的部分仅占固定厚度的外壳。令 $R\to\infty$，外壳的体积占比趋于零，单位体积内的平均格点数趋于 $1/\vol(L)$。
 
 \NotesTopic{子格的体积比（补充推导）}
 
-设 $L'\subseteq L$ 均满秩，$B'=BU$。子格指数（index）$[L:L']$ 是不同陪集 $v+L'$（$v\in L$）的个数。每个陪集在 $P(B')$ 中恰有一个格点，故指数有限。取这些代表元为 $r_1,\ldots,r_k$，则
+设满秩格 $L'\subseteq L$ 的基满足 $B'=BU$。子格指数（index）$[L:L']$ 是不同陪集 $v+L'$（$v\in L$）的个数。每个陪集在有界的 $P(B')$ 中恰有一个格点，故指数有限。取代表元为 $r_1,\ldots,r_k$，则
 \[
  L=\bigsqcup_{j=1}^{k}(r_j+L'),\qquad
  F=\bigsqcup_{j=1}^{k}\bigl(r_j+P(B)\bigr).
 \]
 任意实向量先唯一分成格点 $v\in L$ 与余点 $p\in P(B)$，再唯一写成 $v=v'+r_j$，其中 $v'\in L'$。于是 $F$ 的各个 $L'$ 平移恰好分割全空间，$F$ 也是 $L'$ 的基本域。
 
-把 $F$ 沿 $P(B')$ 的各个平移区域切开，分别平移回 $P(B')$，恰好无重叠地拼满它。由平移不改变体积，
+把 $F$ 沿 $P(B')$ 的平移区域切开，各块平移回去恰好拼成 $P(B')$。由体积的平移不变性，
 \[
   k\,\vol(L)=\vol(F)=\vol(L'),\qquad
   \boxed{\ [L:L']=\frac{\vol(L')}{\vol(L)}=|\det U|\ }.
@@ -230,8 +202,7 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
 \NotesSection{逐次极小值}
   {观察球内格点张成空间的维数如何随半径增长。}{3}{5}
 \NotesReading
-
-把以原点为中心的闭球逐渐放大。每碰到一个新格点，先问它是否带来了新的线性无关方向。例如 $(0,1)$、$(0,-1)$ 和 $(0,2)$ 虽然是三个不同的点，却只贡献一个方向。
+把以原点为中心的闭球逐渐放大。每次有新格点进入球内，考察它们是否让已有格点张成的空间增维。例如 $(0,1)$、$(0,-1)$ 和 $(0,2)$ 只张成一条直线。
 
 \SourceResult{定义 2.12}{记 $D_r=\{x\in\RR^n:\norm{x}\le r\}$。第 $i$ 个逐次极小值（successive minimum）是球内首次出现 $i$ 个线性无关格向量的半径，即}
 \[
@@ -243,8 +214,9 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
   0<\lambda_1(L)=\min_{v\in L\setminus\{0\}}\norm v
        \le\lambda_2(L)\le\cdots\le\lambda_n(L).
 \]
+任意两格点之差仍在格中，且每个 $v\in L$ 都可写成 $v-0$，故 $\lambda_1$ 也等于不同格点间的最小距离。最短向量总是成对出现，因为 $v$ 和 $-v$ 等长。
 
-\begin{StudyFigure}{图 2}{在 $L_2=2\ZZ\times\ZZ$ 中，闭球半径从 $1$ 增至 $2$。}
+\begin{NotesFigure}[1cm]{图 2}{在 $L_2=2\ZZ\times\ZZ$ 中，闭球半径增大时，球内格点张成空间的维数从 $1$ 增至 $2$。}
   \foreach \dx/\rad/\d in {0/1/1,5.25/1.6/1,10.5/2/2}{
     \begin{scope}[xshift=\dx cm,x=.82cm,y=.82cm]
       \filldraw[fill=NotesWash,draw=NotesTeal,thick] (0,0) circle[radius={\rad*.82cm}];
@@ -261,25 +233,24 @@ $B_1$ 生成 $\ZZ^2$。$B_2$ 生成 $L_2=2\ZZ\times\ZZ$，恰好去掉所有奇�
       \fill[NotesInk] (0,0) circle (2pt);
       \node[caption] at (0,-2.97) {$r=\rad$\quad 维数 $\d$};
     \end{scope}}
-\end{StudyFigure}
+\end{NotesFigure}
 
 任一非零 $v=(2a,b)$ 满足 $\norm v^2=4a^2+b^2\ge1$，等号仅在 $a=0$、$b=\pm1$ 时取得。要脱离竖轴，必须有 $a\ne0$，此时 $\norm v\ge2$，而 $(2,0)$ 达到该界。故 $\lambda_1=1$、$\lambda_2=2$。把球心保持在原点，换成 $\ZZ^2$，两个方向会同时出现，$\lambda_1=\lambda_2=1$。
 
 \NotesTopic{体积能否控制每个方向的长度}
 
-取整数 $M\ge 1$ 和固定的 $n\ge2$，令 $L_M=\ZZ\times(M\ZZ)^{n-1}$。此时
+固定 $n\ge2$，取整数 $M\ge 1$，令 $\Lambda_M=\ZZ\times(M\ZZ)^{n-1}$。此时
 \[
-   \vol(L_M)=M^{n-1},\qquad
+   \vol(\Lambda_M)=M^{n-1},\qquad
    \lambda_1=1,\qquad \lambda_2=\cdots=\lambda_n=M.
 \]
-因此 $\lambda_2/\vol(L_M)^{1/n}=M^{1/n}$ 可任意大。即使只考虑整格，也无法仅用依赖维数的常数乘 $\vol(L)^{1/n}$ 来普遍控制第二及更高的逐次极小值。
+因此 $\lambda_2/\vol(\Lambda_M)^{1/n}=M^{1/n}$ 可任意大。即使只考虑整格，对 $i\ge2$ 也不存在仅依赖维数的常数 $C_n$，使 $\lambda_i(L)\le C_n\vol(L)^{1/n}$ 对所有格成立。
 
 % ---------------------------------------------------------------------------
 \NotesSection{Hermite 常数与 Minkowski 界}
   {用体积证明短向量存在，再估计逐次极小值的乘积。}{4}{4}
 \NotesReading
-
-把格整体放大 $s>0$ 倍，各 $\lambda_i$ 变为原来的 $s$ 倍，体积变为 $s^n$ 倍。写 $d=\vol(L)^{1/n}$，则 $\lambda_1/d$ 与缩放无关。固定维数后，这个比值最多可以多大？
+用 $s>0$ 缩放格，各 $\lambda_i$ 变为原来的 $s$ 倍，体积变为 $s^n$ 倍。记 $d=\vol(L)^{1/n}$，则 $\lambda_1/d$ 与缩放无关。固定维数后，这个比值最多可以多大？
 
 \SourceResult{定义 2.13}{定义 Hermite 常数时，让 $L$ 取遍 $\RR^n$ 中的满秩格，允许实基。按教材约定，取长度比平方的最大值。}
 \[
@@ -309,16 +280,14 @@ Hermite 给出的上界是 $\gamma_n\le (4/3)^{(n-1)/2}$，开平方后长度因
 \SourceResult{定理 2.15}{教材给出的几何平均上界为
 $\left(\prod_{i=1}^n\lambda_i\right)^{1/n}\le\sqrt n\,d$。由于 $\lambda_1$ 不大于几何平均，定理 2.14 也是它的推论。}
 
-\textbf{补充下界。} 按长度递增选取使张成空间维数增加的向量 $v_i$，则 $\norm{v_i}=\lambda_i$。它们生成满秩子格，体积至少为 $\vol(L)$。再用 Hadamard 不等式，
+\textbf{补充下界。} 按长度非降序考察非零格向量，等长者任意排序。仅当向量不在已选向量的张成空间内时才选取它。扫完半径 $r$ 内的向量后，已选向量恰为 $\Span_{\RR}(L\cap D_r)$ 的一组基，故第 $i$ 个入选的 $v_i$ 满足 $\norm{v_i}=\lambda_i$。所得子格满秩，体积至少为 $\vol(L)$。再用 Hadamard 不等式得
 \[
   \vol(L)\le|\det[v_1,\ldots,v_n]|\le\prod_{i=1}^n\norm{v_i}=\prod_{i=1}^n\lambda_i .
 \]
-
 % ---------------------------------------------------------------------------
 \NotesSection{高斯启发式}
   {由等体积球推导典型长度，辨别估计与严格上界。}{4}{4}
 \NotesReading
-
 Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向量的典型长度，高斯启发式（Gaussian heuristic，GH）从平均点密度出发，估算球内的非零格点数。
 
 \NotesTopic{从球体积反解半径}
@@ -334,7 +303,7 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
  r_{\rm GH}=\left(\frac{\vol(L)}{V_n}\right)^{1/n}
        =\frac{\Gamma(n/2+1)^{1/n}}{\sqrt\pi}\,d.
 \]
-格向量总是成对出现，真实的 $N_L(r)$ 必为偶数。这里的 $1$ 表示点数开始达到常数量级。若改用 $2$，半径只乘上 $2^{1/n}$，这个因子在高维趋于 $1$。
+非零格向量按 $\{v,-v\}$ 成对出现，真实的 $N_L(r)$ 必为偶数。这里的 $1$ 表示估计点数达到常数量级。若改用 $2$，半径只乘上 $2^{1/n}$，这个因子在高维趋于 $1$。
 
 \NotesTopic{高维近似中的常数（补充推导）}
 
@@ -348,9 +317,9 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
      \sim\sqrt{n/(2\pi e)}\,d .
  \end{aligned}
 \]
-最后一步用到 $\log(\pi n)/(2n)\to0$。教材式 (8) 将 $\lambda_1(L)$ 估为这个尺度。球体积的渐近展开有严格依据，从格点密度估计首次出现非零向量的半径则依赖格的分布。
+最后一步用到 $\log(\pi n)/(2n)\to0$。教材式 (8) 用这个尺度估计适当随机格模型下的最短向量期望长度。Stirling 公式给出等体积球的半径渐近式，估计最短向量长度还须指定格的分布。
 
-教材式 (7) 还给出 $\gamma_n=\Theta(n)$。这说明最坏情况下 $\lambda_1/d$ 的最大值与 $\sqrt n$ 同阶。高斯启发式谈的是典型长度，两者的量词不同。
+教材式 (7) 给出 $\gamma_n=\Theta(n)$，即在所有满秩格上取 $\lambda_1/d$ 的最大值，结果与 $\sqrt n$ 同阶。高斯启发式讨论的是随机格的典型长度。
 
 \begin{NotesTable}{lll}
   \textbf{对象} & \textbf{尺度或上界} & \textbf{适用范围}\\
@@ -359,8 +328,7 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
   \NotesStripe
   $\lambda_1(L)$ & $\approx\sqrt{n/(2\pi e)}\,d$ & 合适的高维随机格模型\\
   \NotesRowRule
-  $\lambda_1(\ZZ^n)$ & $=1$ & 坐标单位向量达到最小值\\
-  \NotesRowRule
+  $\lambda_1(\ZZ^n)$ & $=1$ & 坐标单位向量达到最小值
 \end{NotesTable}
 
 \NotesBox{应用边界。}{$\ZZ^n$ 的 $d=1$，但其最短长度不会随 $\sqrt n$ 增长。对带特殊结构的格，应先检查显然存在的短向量。启发式估计不能充当逐实例的下界或唯一解码保证。}
@@ -369,7 +337,6 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
 \NotesSection{最短向量与最短无关向量组}
   {比较 SVP 与 SIVP 的输出要求，区分无关组与基。}{3}{5}
 \NotesReading
-
 给定基 $B$，我们已经知道格中有 $n$ 个线性无关向量。困难在于找到足够短的向量。定理 2.14 保证一个短向量存在，证明中的体积重叠却没有给出高效定位它的方法。
 
 \NotesTopic{两个优化目标}
@@ -387,8 +354,7 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
   \NotesRowRule
   2.16、2.17 & $\SVP_\gamma$ & $v\in L\setminus\{0\}$ & $\norm v\le\gamma\lambda_1(L)$\\
   \NotesStripe
-  2.18、2.19 & $\SIVP_\gamma$ & $v_1,\ldots,v_n\in L$ 线性无关 & $\max_i\norm{v_i}\le\gamma\lambda_n(L)$\\
-  \NotesRowRule
+  2.18、2.19 & $\SIVP_\gamma$ & $v_1,\ldots,v_n\in L$ 线性无关 & $\max_i\norm{v_i}\le\gamma\lambda_n(L)$
 \end{NotesTable}
 
 \NotesTopic{为什么基向量本身可能很长}
@@ -399,32 +365,31 @@ Minkowski 界适用于每一个满秩格。要估计随机高维格中最短向�
     =\transpose{z}\mat{8}{-14}{-14}{25}z
     =8z_1^2-28z_1z_2+25z_2^2.
 \]
-两个基向量长度分别为 $\sqrt8$ 和 $5$。取 $z=(-2,-1)$，上式却只有 $32-56+25=1$。交叉项抵消了大部分平方项。在正交基 $B_2$ 下只剩 $4z_1^2+z_2^2$，最短向量直接可见。这解释了第 8、9 章格基约化（basis reduction）的目标，即寻找较短且接近正交的基。
+两个基向量长度分别为 $\sqrt8$ 和 $5$。取 $z=(-2,-1)$，交叉项抵消了大部分平方项，得到 $32-56+25=1$。同一个向量 $(0,1)$ 在正交基 $B_2$ 下的坐标为 $u=(0,1)$。此时只需最小化 $4u_1^2+u_2^2$，最短向量一目了然。第 8、9 章的格基约化（basis reduction）正是要寻找较短且接近正交的基。
 
 \NotesTopic{精确 SIVP 也可能漏掉最短向量}
 
 在同一个格中，取 $v_1=(2,0)$、$v_2=(0,2)$。二者线性无关且长度均为 $\lambda_2=2$，构成精确 SIVP 的一个解。但它们的整数张成是 $2\ZZ^2$，遗漏了 $(0,1)$，体积为 $4$，是原格的两倍。故该解既没有包含最短向量，也没有构成原格的一组基。
 
-\NotesBox{近似因子的方向。}{若 $\gamma_1\ge\gamma_2\ge1$，则每个 $\SVP_{\gamma_2}$ 的解也满足 $\SVP_{\gamma_1}$ 的要求。允许的长度上限越大，合格输出越多。这里的 $\gamma$ 是问题参数，有别于 Hermite 常数 $\gamma_n$。}
+\NotesBox{近似因子的方向。}{若 $\gamma_1\ge\gamma_2\ge1$，每个 $\SVP_{\gamma_2}$ 的解也满足 $\SVP_{\gamma_1}$ 的要求。放宽长度上限后，合格输出的集合只会扩大或不变。这里的 $\gamma$ 是问题参数，有别于 Hermite 常数 $\gamma_n$。}
 
 % ---------------------------------------------------------------------------
 \NotesSection{最近向量与唯一解码}
   {用斜基展示坐标舍入的误差，推导唯一解码半径。}{3}{5}
 \NotesReading
-
 给定格基 $B$ 和目标 $t\in\RR^n$，最近向量问题（Closest Vector Problem，CVP）要求找到离 $t$ 最近的格点。由定义 2.20–2.22，距离与近似解条件为
 \[
   \dist(t,L)=\min_{v\in L}\norm{t-v},\qquad
   \CVP_\gamma:\quad x\in L,\quad \norm{t-x}\le\gamma\,\dist(t,L).
 \]
-$\gamma=1$ 对应精确 CVP。若 $t\in L$，则距离为零，任何有限近似因子都要求输出 $t$。因此把目标设为原点只会得到零向量，无法直接解 SVP。
+以 $t$ 为球心、$\norm t$ 为半径的闭球包含原点且只有有限个格点，故最小值能取到。取 $\gamma=1$ 得精确 CVP。若 $t\in L$，任何有限的 $\gamma\ge1$ 都要求输出 $t$，所以令 $t=0$ 无法直接解 SVP。
 
 \NotesTopic{为什么直接舍入坐标会失败}
 
-取图 1 中的 $L_2$ 和 $t=(9/5,2/5)$，将 $u=B^{-1}t$ 的各分量四舍五入得到 $\hat z$。正交基下 $\norm{B(u-z)}^2=\sum_i\norm{b_i}^2(u_i-z_i)^2$，可逐项最小化。斜基中还要考虑交叉项。
+取图 1 中的 $L_2$ 和 $t=(9/5,2/5)$，将 $u=B^{-1}t$ 的各分量舍入到最近整数得到 $\hat z$。对正交基，$\norm{B(u-z)}^2=\sum_i\norm{b_i}^2(u_i-z_i)^2$，可逐项最小化。斜基下还要考虑交叉项。
 
-\begin{StudyFigure}{图 3}{相同的目标点，两组基的坐标舍入结果}
-  \begin{scope}[x=1.26cm,y=1.26cm]
+\begin{NotesFigure}[1cm]{图 3}{同一目标点在两组基下的坐标舍入结果。虚框为 $(2,0)$ 的最近点区域。}
+  \begin{scope}[x=1.44cm,y=1.44cm]
     \draw[axis] (-.5,0)--(3.15,0) (0,-1.25)--(0,1.32);
     \filldraw[fill=NotesWash,draw=NotesTeal,dashed] (1,-.5) rectangle (3,.5);
     \foreach \i in {0,2}\foreach \j in {-1,0,1}\fill[NotesInk] (\i,\j) circle (2pt);
@@ -433,19 +398,19 @@ $\gamma=1$ 对应精确 CVP。若 $t\in L$，则距离为零，任何有限近�
     \fill[NotesAmber] (0,-1) circle (2.7pt);
     \fill[NotesTeal] (2,0) circle (2.7pt);
     \fill[NotesInk] (1.8,.4) circle (2.5pt);
-    \node[above left,inner sep=2pt] at (1.8,.58) {$t$};
+    \node[above left,inner sep=2pt] at (1.8,.57) {$t$};
     \node[right,NotesTeal] at (2,0) {$(2,0)$};
     \node[left,NotesAmber] at (0,-1) {$(0,-1)$};
   \end{scope}
-  \node[anchor=west,inner sep=0pt] at (5.0,0) {%
+  \node[anchor=west,inner sep=0pt] at (5.5,0) {%
   $\begin{array}{c|ccc}
     \text{基} & u=B^{-1}t & \hat z & B\hat z\\[2pt]\hline
     B_2 & (0.9,0.4)&(1,0)&\color{NotesTeal}(2,0)\\
     B_3 & (1.9,1.4)&(2,1)&\color{NotesAmber}(0,-1)
    \end{array}$};
-\end{StudyFigure}
+\end{NotesFigure}
 
-图中虚框内的点以 $(2,0)$ 为最近格点，边界上可能并列。斜基下的实坐标可用图 1 两组基之间的幺模矩阵核算，$B_3^{-1}t=U B_2^{-1}t=(1.9,1.4)$。两种舍入结果到目标点的距离平方分别为
+虚框内部的点以 $(2,0)$ 为唯一最近格点，边界上的点有多个最近格点。由第 03 节的换基矩阵，$B_3^{-1}t=U B_2^{-1}t=(1.9,1.4)$。两种舍入结果到目标点的距离平方分别为
 \[
  \norm{t-(2,0)}^2=\frac{1+4}{25}=\frac{1}{5},\qquad
  \norm{t-(0,-1)}^2=\frac{81+49}{25}=\frac{26}{5}.
@@ -458,7 +423,7 @@ $\gamma=1$ 对应精确 CVP。若 $t\in L$，则距离为零，任何有限近�
 \[
  \norm{t-w}\ge\norm{w-v}-\norm e\ge\lambda_1(L)-\norm e .
 \]
-若 $\norm e<\lambda_1(L)/2$，则右端严格大于 $\norm e$，故 $v$ 是唯一最近点。等号处可能有两个解，例如原点与某个最短向量的中点。
+若 $\norm e<\lambda_1(L)/2$，则右端严格大于 $\norm e$，故 $v$ 是唯一最近点。等号处取最短向量 $w$，令 $t=w/2$。上式取 $v=0$ 即知没有更近的格点，而 $0$ 与 $w$ 并列最近。
 
 \NotesBox{近似算法何时也能恢复 $v$？}{若 $(1+\gamma)\norm e<\lambda_1(L)$，则每个其他格点的距离都大于 $\gamma\norm e\ge\gamma\dist(t,L)$。此时任何 $\CVP_\gamma$ 解都只能是 $v$。这是充分条件，超出它并不意味着解码一定失败。}
 
@@ -466,87 +431,85 @@ $\gamma=1$ 对应精确 CVP。若 $t\in L$，则距离为零，任何有限近�
 \NotesSection{格问题之间的归约}
   {按求解器的调用方向读图，追踪近似因子的损失。}{4}{5}
 \NotesReading
+记 $A\le B$ 表示存在多项式时间归约（polynomial-time reduction），可调用 $B$ 的求解器来解决 $A$。若 $B$ 能在多项式时间内求解，则 $A$ 也能。取逆否命题，$A$ 的困难性可传递到 $B$。归约近似问题时，还要核对两端的近似因子。
 
-写 $A\le B$ 表示存在一个多项式时间归约（polynomial-time reduction），可调用 $B$ 的求解器来解决 $A$。因此算法能力从右向左传递。若假设 $A$ 困难，就能推出 $B$ 也困难。讨论近似问题时，箭头两端的因子是结论的一部分。
-
-\begin{StudyFigure}{图 4}{教材图 2.3 的归约关系。箭头从待解问题指向调用的求解器。}
+\begin{NotesFigure}[1cm]{图 4}{教材图 2.3 的归约关系。箭头从待解问题指向调用的求解器。}
   \node[caption] at (2.1,1.0) {精确问题};
   \node[problem] (a) at (0,0) {$\SVP$};
   \node[problem] (b) at (4.2,0) {$\SIVP$};
   \node[problem] (c) at (2.1,-1.8) {$\CVP$};
   \draw[reduction] (a)--(c);
   \draw[<->,thick,NotesTeal] (b)--(c);
-  \draw[axis] (5.88,-2.77)--(5.88,1.29);
+  \draw[axis] (5.88,-3.11)--(5.88,1.29);
   \node[caption] at (10.74,1.0) {近似问题（$\gamma\ge1$）};
   \node[problem] (d) at (7.83,0) {$\SVP_\gamma$};
-  \node[problem] (e) at (7.83,-1.65) {$\SIVP_{\gamma\sqrt n}$};
+  \node[problem] (e) at (7.83,-1.80) {$\SIVP_{\gamma\sqrt n}$};
   \node[problem] (f) at (13.55,0) {$\CVP_\gamma$};
-  \node[problem] (g) at (13.55,-1.65) {$\SVP_\gamma$};
-  \node[problem] (h) at (13.55,-2.48) {$\SVP_\gamma$};
-  \node[problem] (i) at (7.83,-2.48) {$\CVP_{\gamma^2\sqrt n}$};
-  \node[problem] (j) at (7.83,-.8) {$\SIVP_\gamma$};
+  \node[problem] (g) at (13.55,-1.80) {$\SVP_\gamma$};
+  \node[problem] (h) at (13.55,-2.70) {$\SVP_\gamma$};
+  \node[problem] (i) at (7.83,-2.70) {$\CVP_{\gamma^2\sqrt n}$};
+  \node[problem] (j) at (7.83,-.90) {$\SIVP_\gamma$};
   \draw[reduction] (d)--(f);
-  \node[problem] (k) at (13.55,-.8) {$\CVP_\gamma$};
+  \node[problem] (k) at (13.55,-.90) {$\CVP_\gamma$};
   \draw[reduction] (j)--(k);
   \draw[reduction] (e)--(g);
   \draw[reduction] (i)--(h);
-\end{StudyFigure}
+\end{NotesFigure}
 
 其中 $\SIVP_{\gamma\sqrt n}\le \SVP_\gamma$ 表示给定一个 $\gamma$ 近似的 SVP 求解器，能求出最大长度不超过 $\gamma\sqrt n\,\lambda_n$ 的无关组。令 $\gamma=1$，得到的保证仍有 $\sqrt n$ 的损失。类似地，$\CVP_{\gamma^2\sqrt n}\le\SVP_\gamma$ 也没有给出精确 CVP 到精确 SVP 的归约。
 
 例如在 $n=100$ 时，若能调用因子 $2$ 的 SVP 求解器，图中两条有损归约分别保证因子 $20$ 的 SIVP 解和因子 $40$ 的 CVP 解。图左还给出精确 CVP 与 SIVP 的多项式时间等价性。
 
-\NotesTopic{从最近向量到非零短向量（补充证明）}
+\NotesTopic{如何用最近向量求解器找非零短向量（补充证明）}
 
 直接查询目标 $0$ 会得到 $0$。为排除它，对 $B$ 的每一列 $b_i$ 构造子格
 \[
-   L_i=\Lattice{[b_1,\ldots,2b_i,\ldots,b_n]}
+   K_i=\Lattice{[b_1,\ldots,2b_i,\ldots,b_n]}
        =\{Bz:z\in\ZZ^n,\ z_i\equiv0\pmod 2\}.
 \]
-以 $b_i$ 为目标，向 $\CVP_\gamma$ 求解器查询 $L_i$，得到 $y_i\in L_i$。令 $v_i=b_i-y_i$。它的第 $i$ 个基坐标是奇数，所以 $v_i\in L\setminus\{0\}$。同时
+以 $b_i$ 为目标，向 $\CVP_\gamma$ 求解器查询 $K_i$，得到 $y_i\in K_i$。令 $v_i=b_i-y_i$。它在原基 $B$ 下的第 $i$ 个坐标是奇数，所以 $v_i\in L\setminus\{0\}$。同时
 \[
-  \norm{v_i}\le\gamma\,\dist(b_i,L_i)
+  \norm{v_i}\le\gamma\,\dist(b_i,K_i)
     =\gamma\min_{\substack{z\in\ZZ^n\\ z_i\ \text{为奇数}}}\norm{Bz}.
 \]
-等号来自 $b_i-L_i$ 恰好是第 $i$ 个基坐标为奇数的陪集。任取最短向量 $v^*=Bz^*$，其坐标不可能全偶，否则 $v^*/2$ 是更短的非零格向量。故至少有一次查询的最优距离为 $\lambda_1(L)$。
+因 $b_i-K_i=b_i+K_i$ 恰为第 $i$ 个基坐标为奇数的陪集，上式第二步取等号。任取最短向量 $v^*=Bz^*$，其坐标不可能全偶，否则 $v^*/2$ 是更短的非零格向量。因此至少有一次查询的最优距离为 $\lambda_1(L)$。
 
 \NotesBox{归约保证。}{返回 $v_1,\ldots,v_n$ 中最短的一个，长度至多为 $\gamma\lambda_1(L)$。共调用 $n$ 次求解器，每次只需将一列加倍，维数不变，也没有近似因子损失。即 $\SVP_\gamma\le\CVP_\gamma$。}
 
 % ---------------------------------------------------------------------------
 \NotesSection{复杂度与密码参数}
   {从短解与噪声看 SIS、LWE 的参数条件。}{4}{5}
-\NotesReading[18.6]
+\NotesReading[18.3]
 
-格的维数相同，允许的近似因子不同，计算代价可能相差很大。另一方面，密码方案给出的格通常有特殊结构。要把一般格上的困难性用于密码学，还需说明实例如何生成，以及求解器需要在哪些输入上成功。
+同一维数下，近似因子不同，计算代价可能相差很大。密码方案中的格还有特殊结构，要用一般格的困难性论证安全性，需同时考察参数和实例分布。
 
 \NotesTopic{近似因子与计算代价}
 
-教材第 12–13、163–164 页指出，精确 SVP 在随机化归约下是 NP 困难的（NP-hard）。常数因子的近似 SVP 和 SIVP 也有 NP 困难性结果。这些最坏情形结论没有给出指数时间下界。教材对精确 SVP 筛法（sieving）列出的时间估计为
+教材第 12–13、163–164 页指出，精确 SVP 在随机化归约下是 NP 困难的（NP-hard）。常数因子的近似 SVP 和 SIVP 也有 NP 困难性结果。这些最坏情形结论不提供指数时间下界。教材给出精确 SVP 筛法（sieving）的启发式时间估计
 \[
   \text{经典}\quad 2^{0.292n+o(n)},\qquad
   \text{量子}\quad 2^{0.256n+o(n)} .
 \]
-两项均为启发式估计。对于 $\gamma=2^k$（$k\ge1$），教材给出的经典近似 SVP 算法时间尺度为 $2^{\widetilde{\Theta}(n/k)}$，波浪号隐藏对数因子。若放宽到 $\gamma>2^{n\log\log n/\log n}$，教材给出多项式时间可解的结论。上述尺度不能直接换算成某个方案的安全比特数。
+对 $\gamma=2^k$（$1\le k\le n$），教材给出的经典近似 SVP 算法时间尺度为 $2^{\widetilde{\Theta}(n/k)}$，波浪号隐藏对数因子。若 $\gamma>2^{n\log\log n/\log n}$，则可在多项式时间内求解。上述估计不能直接换算成具体方案的安全比特数。
 
 \NotesTopic{两种模约束下的格}
 
-以下沿用第 3、4 章的记号。$q$ 为素数，$m>n$，格的维数为 $m$，$B$ 改指坐标界。两章的 $A$ 均在对应的矩阵空间中均匀采样，但形状互换。下表假设 $A$ 在 $\ZZ_q$ 上的秩为 $n$。
+沿用第 3、4 章的约定，$q$ 为素数，$m\gg n$，$B\ll q/2$ 为正整数坐标界。矩阵 $A$ 在各自的矩阵空间中均匀采样。下表给出 $A$ 在 $\ZZ_q$ 上秩为 $n$ 时的体积。
 
 \begin{NotesTable}{lll}
   \textbf{问题} & \textbf{对应的满秩格，均在 $\ZZ^m$ 中} & \textbf{体积}\\
   \NotesRowRule
   短整数解（SIS） & $L_A^\perp=\{z:Az\equiv0\bmod q\},\ A\in\ZZ_q^{n\times m}$ & $q^n$\\
   \NotesStripe
-  带误差学习（LWE） & $L_A=\{y:y\bmod q\in\operatorname{im} A\},\ A\in\ZZ_q^{m\times n}$ & $q^{m-n}$\\
-  \NotesRowRule
+  带误差学习（LWE） & $L_A=\{y:y\bmod q\in\operatorname{im} A\},\ A\in\ZZ_q^{m\times n}$ & $q^{m-n}$
 \end{NotesTable}
 
-两格均含 $q\ZZ^m$。在 SIS 中，按 $Az\bmod q$ 分类得到 $q^n$ 个陪集。在 LWE 中，$q^m$ 个剩余类中有 $q^n$ 个属于像空间，故指数为 $q^m/q^n$。由体积比公式即得表中两项（定理 3.9、4.13）。
+两格均含 $q\ZZ^m$，故总是满秩。若 $A$ 的秩为 $r$，则 SIS 中按 $Az\bmod q$ 分类有 $q^r$ 个陪集。LWE 的像空间有 $q^r$ 个元素，指数为 $q^m/q^r$。由体积比公式，取 $r=n$ 即得表中结果（定理 3.9、4.13）。
 
-\textbf{SIS 的短解。} 要求 $0\ne z\in L_A^\perp$ 且 $\norm z_\infty\le B$。欧氏长度不超过 $B$ 是充分条件，而合法解只保证 $\norm z_2\le\sqrt m B$。若 $B<q$，则 $q$ 倍的坐标单位向量都超出限制。这里给出的是绝对阈值，与 $\gamma\lambda_1$ 的相对保证不同。
+\textbf{SIS 的短解。} 要求 $0\ne z\in L_A^\perp$ 且 $\norm z_\infty\le B$。按 §3.1 取 $B^m>q^n$，于是 $(B+1)^m>q^n$， $\{0,\ldots,B\}^m$ 中必有两点的模 $q$ 像相同，作差即得解。$\norm z_2\le B$ 是长度合格的充分条件，反向只能保证 $\norm z_2\le\sqrt m B$。$B<q$ 排除了 $q$ 倍单位向量这类平凡解。
 
-\textbf{LWE 的噪声。} 教材定义 4.1 中，秘密 $s$ 和误差 $e$ 分别从 $\ZZ_q^n$ 与 $[-B,B]^m\cap\ZZ^m$ 独立均匀选取，且独立于 $A$。对 $b\equiv As+e\pmod q$，取 $b$ 的整数代表，令 $y=b-e\in L_A$。若 $\norm e_\infty\le B$ 且 $\sqrt m B<\lambda_1(L_A)/2$，则 $y$ 是唯一最近点。由 $As\equiv y\pmod q$ 及列满秩可恢复 $s$。
+\textbf{LWE 的噪声。} 定义 4.1 中，$s$ 和 $e$ 分别从 $\ZZ_q^n$ 与 $[-B,B]^m\cap\ZZ^m$ 独立均匀选取，且独立于 $A$。取 $b\equiv As+e\pmod q$ 的整数代表，令 $y=b-e\in L_A$。若 $\norm e_2\le\sqrt m B<\lambda_1(L_A)/2$，则 $y$ 是唯一最近点。求得 $y$ 后，仅当 $A$ 列满秩时，$As\equiv y\pmod q$ 才能唯一确定秘密 $s$。
 
-\NotesBox{安全性还需要什么？}{格表示本身只说明问题的几何形式。以教材 §3.3.2 为例，需在指定参数下把最坏情形的近似 SIVP 归约到随机 SIS 实例的求解，才能据前者的困难性支持后者的平均情形困难假设。}
+\NotesBox{困难性如何传递？}{教材 §3.3.2 将最坏情形的近似 SIVP 归约到平均情形的 SIS。若能高效求解随机 SIS 实例，就能求解任意输入上的相应近似 SIVP。该归约有参数限制，且损失较大。}
 
 \end{document}
